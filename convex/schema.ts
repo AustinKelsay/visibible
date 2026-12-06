@@ -494,6 +494,7 @@ export default defineSchema({
     paidAt: v.optional(v.number()),
     expiresAt: v.number(),
     paymentHash: v.optional(v.string()),
+    strikeInvoiceId: v.optional(v.string()), // set when Strike made the invoice (fallback); its state is read there
     // Server reconciliation (convex/invoiceReconciliation.ts). A row with no reconcileAt has never been scheduled.
     reconcileAt: v.optional(v.number()), // when the server next plans to ask the node; kept once finished
     reconciledAt: v.optional(v.number()), // the server has finished with this invoice

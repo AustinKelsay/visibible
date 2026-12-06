@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getConvexClient, getConvexServerSecret } from "@/lib/convex-client";
 import { validateSessionWithIp, withSessionRefreshCookie } from "@/lib/session";
-import { lookupLightningInvoiceState, isLightningConfigured } from "@/lib/lightning";
+import { lookupLightningInvoiceState, isLightningConfigured, type StrikeInvoiceRef } from "@/lib/lightning";
 import { validateOrigin, invalidOriginResponse } from "@/lib/origin";
 import {
   createRequestObservabilityContext,
@@ -17,6 +17,12 @@ interface RouteParams {
 }
 
 const INVOICE_STATUS_RATE_LIMIT_ENDPOINT = "invoice-status";
+
+/** An invoice Strike made is looked up on Strike rather than on the node. */
+function strikeRef(invoice: { strikeInvoiceId?: string; amountSats: number }): StrikeInvoiceRef | undefined {
+  return invoice.strikeInvoiceId === undefined ? undefined
+    : { invoiceId: invoice.strikeInvoiceId, amountSats: invoice.amountSats };
+}
 
 function buildInvoiceStatusRateLimitIdentifier(ipHash: string, sid: string): string {
   return `${ipHash}:${sid}`;
@@ -157,7 +163,7 @@ async function handleInvoiceGet(
         ));
       }
       try {
-        const state = await lookupLightningInvoiceState(invoice.paymentHash);
+        const state = await lookupLightningInvoiceState(invoice.paymentHash, strikeRef(invoice));
         if (state === "SETTLED") {
           // The invoice was created for exactly amountSats, and the node cannot settle it for less.
           await convex.action(api.invoices.confirmPayment, {
@@ -308,7 +314,7 @@ async function handleInvoicePost(
 
     let state;
     try {
-      state = await lookupLightningInvoiceState(invoice.paymentHash);
+      state = await lookupLightningInvoiceState(invoice.paymentHash, strikeRef(invoice));
     } catch (error) {
       logApiFailure({ context: requestContext, stage: "invoice_confirm_lnd_lookup", error, statusCode: 502, sid });
       return withSessionRefresh(NextResponse.json(

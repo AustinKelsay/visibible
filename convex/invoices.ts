@@ -135,6 +135,7 @@ export const createInvoice = mutation({
     amountSats: v.number(),
     bolt11: v.string(),
     paymentHash: v.string(),
+    strikeInvoiceId: v.optional(v.string()),
     expiresAt: v.number(),
     serverSecret: v.string(),
   },
@@ -183,12 +184,13 @@ export const createInvoice = mutation({
       amountSats: args.amountSats,
       bolt11: args.bolt11,
       paymentHash: args.paymentHash,
+      strikeInvoiceId: args.strikeInvoiceId,
       status: "pending",
       createdAt: now,
       expiresAt,
     });
     // The server keeps looking for the payment after the buyer's tab closes.
-    await scheduleFirstLook(ctx, invoice, invoiceId, now);
+    await scheduleFirstLook(ctx, invoice, invoiceId, now, args.strikeInvoiceId !== undefined);
 
     return {
       invoiceId,
@@ -240,6 +242,7 @@ export const getInvoice = query({
       amountSats: invoice.amountSats,
       bolt11: invoice.bolt11,
       paymentHash: invoice.paymentHash,
+      strikeInvoiceId: args.serverSecret !== undefined ? invoice.strikeInvoiceId : undefined,
       expiresAt: invoice.expiresAt,
       paidAt: invoice.paidAt,
     };

@@ -25,14 +25,27 @@ const MAX_FAILURES_AFTER_EXPIRY = 8;
 /** Invoices the hourly sweep schedules per status and run. */
 const SWEEP_LIMIT = 25;
 
-/** Convex needs `LNURL_PAY_URL` to reach the node. Without it nothing is scheduled, and the sweep catches up once it is set. */
+/**
+ * Convex needs `LNURL_PAY_URL` to reach the node, or `STRIKE_API_KEY` for invoices Strike made.
+ * Without the backend that owns an invoice, nothing is scheduled for it and the sweep catches up once set.
+ */
+function configuredForInvoice(isStrike: boolean): boolean {
+  return isStrike ? !!process.env.STRIKE_API_KEY?.trim() : !!process.env.LNURL_PAY_URL;
+}
+
 function configured(): boolean {
-  return !!process.env.LNURL_PAY_URL;
+  return !!process.env.LNURL_PAY_URL || !!process.env.STRIKE_API_KEY?.trim();
 }
 
 /** Start the chain of looks for a newly saved invoice. */
-export async function scheduleFirstLook(ctx: MutationCtx, invoice: Id<"invoices">, invoiceId: string, now: number) {
-  if (!configured()) return;
+export async function scheduleFirstLook(
+  ctx: MutationCtx,
+  invoice: Id<"invoices">,
+  invoiceId: string,
+  now: number,
+  isStrike = false
+) {
+  if (!configuredForInvoice(isStrike)) return;
   await ctx.db.patch(invoice, { reconcileAt: now + FIRST_LOOK_MS });
   await ctx.scheduler.runAfter(FIRST_LOOK_MS, internal.invoiceReconciliation.tick, { invoiceId });
 }
@@ -70,7 +83,11 @@ export const pendingCheck = internalQuery({
     const invoice = await ctx.db.query("invoices")
       .withIndex("by_invoiceId", (q) => q.eq("invoiceId", invoiceId)).unique();
     if (!invoice || invoice.status === "paid" || invoice.reconciledAt !== undefined) return null;
-    return { paymentHash: invoice.paymentHash ?? null };
+    return {
+      paymentHash: invoice.paymentHash ?? null,
+      strike: invoice.strikeInvoiceId === undefined ? undefined
+        : { invoiceId: invoice.strikeInvoiceId, amountSats: invoice.amountSats },
+    };
   },
 });
 
@@ -85,7 +102,7 @@ export const check = internalAction({
     }
     let state: string;
     try {
-      state = await lookupLightningInvoiceState(invoice.paymentHash);
+      state = await lookupLightningInvoiceState(invoice.paymentHash, invoice.strike);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Lightning lookup failed";
       await ctx.runMutation(internal.invoiceReconciliation.recordCheck, { invoiceId, error: message.slice(0, 200) });
@@ -144,12 +161,21 @@ export const sweepUnscheduled = internalMutation({
   args: {},
   handler: async (ctx) => {
     if (!configured()) return { configured: false, scheduled: 0 };
+    const hasNode = !!process.env.LNURL_PAY_URL;
+    const hasStrike = !!process.env.STRIKE_API_KEY?.trim();
     const now = Date.now();
     let scheduled = 0;
     for (const status of ["pending", "expired"]) {
-      const rows = await ctx.db.query("invoices")
-        .withIndex("by_status_reconcileAt", (q) => q.eq("status", status).eq("reconcileAt", undefined))
-        .take(SWEEP_LIMIT);
+      const base = ctx.db.query("invoices")
+        .withIndex("by_status_reconcileAt", (q) => q.eq("status", status).eq("reconcileAt", undefined));
+      const rows = await (hasNode && hasStrike
+        ? base
+        : base.filter((q) =>
+            hasStrike
+              ? q.neq(q.field("strikeInvoiceId"), undefined)
+              : q.eq(q.field("strikeInvoiceId"), undefined)
+          )
+      ).take(SWEEP_LIMIT);
       for (const row of rows) {
         // Two seconds apart, so a backlog does not reach the node all at once.
         const at = now + scheduled * 2000;

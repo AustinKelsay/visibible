@@ -117,9 +117,165 @@ describe("lookupLightningInvoiceState", () => {
 });
 
 describe("isLightningConfigured", () => {
-  it("requires LNURL_PAY_URL", () => {
+  it("requires LNURL_PAY_URL or STRIKE_API_KEY", () => {
     expect(isLightningConfigured()).toBe(true);
     vi.stubEnv("LNURL_PAY_URL", "");
     expect(isLightningConfigured()).toBe(false);
+    vi.stubEnv("STRIKE_API_KEY", "strike-key");
+    expect(isLightningConfigured()).toBe(true);
+  });
+});
+
+const STRIKE_INVOICE_ID = "3a1e8b5c-1f2d-4c6e-9a7b-0d4e5f6a7b8c";
+const STRIKE = { invoiceId: STRIKE_INVOICE_ID, amountSats: 1 };
+
+function strikeInvoiceCreated(amount = "0.00000001") {
+  return reply({ invoiceId: STRIKE_INVOICE_ID, state: "UNPAID", amount: { amount, currency: "BTC" } }, 201);
+}
+
+function strikeQuoted(lnInvoice = BOLT11) {
+  return reply({ quoteId: "63388ded-d6e9-4c6a-ae0e-d579cf638735", lnInvoice }, 201);
+}
+
+function strikeInvoiceStatus(state: string, amount = "0.00000001", currency = "BTC") {
+  return reply({ invoiceId: STRIKE_INVOICE_ID, state, amount: { amount, currency } });
+}
+
+describe("Strike fallback", () => {
+  beforeEach(() => {
+    vi.stubEnv("STRIKE_API_KEY", " strike-key \n");
+  });
+
+  it("asks Strike for a fixed BTC invoice and quote when the pay server does not answer", async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(strikeInvoiceCreated())
+      .mockResolvedValueOnce(strikeQuoted());
+
+    const invoice = await createLightningInvoice(1, "credits abc");
+
+    expect(invoice).toEqual({
+      bolt11: BOLT11,
+      paymentHash: PAYMENT_HASH,
+      expiresAt: (1791950154 + 3600) * 1000,
+      strikeInvoiceId: STRIKE_INVOICE_ID,
+    });
+    const [createUrl, createInit] = fetchMock.mock.calls[1];
+    expect(createUrl).toBe("https://api.strike.me/v1/invoices");
+    expect(createInit.method).toBe("POST");
+    expect(createInit.headers.Authorization).toBe("Bearer strike-key");
+    expect(JSON.parse(createInit.body)).toEqual({
+      amount: { amount: "0.00000001", currency: "BTC" },
+      description: "credits abc",
+    });
+    const [quoteUrl, quoteInit] = fetchMock.mock.calls[2];
+    expect(quoteUrl).toBe(`https://api.strike.me/v1/invoices/${STRIKE_INVOICE_ID}/quote`);
+    expect(quoteInit.method).toBe("POST");
+    expect(quoteInit.headers.Authorization).toBe("Bearer strike-key");
+  });
+
+  it("does not ask Strike while the pay server makes invoices", async () => {
+    fetchMock.mockResolvedValue(reply({ pr: BOLT11, routes: [], status: "OK" }));
+
+    const invoice = await createLightningInvoice(1, "credits abc");
+
+    expect(invoice.strikeInvoiceId).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes straight to Strike when there is no pay server", async () => {
+    vi.stubEnv("LNURL_PAY_URL", "");
+    fetchMock.mockResolvedValueOnce(strikeInvoiceCreated()).mockResolvedValueOnce(strikeQuoted());
+
+    await expect(createLightningInvoice(1, "credits abc")).resolves.toMatchObject({ strikeInvoiceId: STRIKE_INVOICE_ID });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a Strike invoice for a different amount", async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(strikeInvoiceCreated("0.00000002"))
+      .mockResolvedValueOnce(strikeQuoted());
+
+    await expect(createLightningInvoice(2, "credits abc")).rejects.toThrow("amount does not match");
+  });
+
+  it("is refused only when both servers refused", async () => {
+    fetchMock.mockResolvedValueOnce(reply({ status: "ERROR", reason: "node offline" }, 500))
+      .mockResolvedValueOnce(reply({ data: { code: "UNAUTHORIZED" } }, 401));
+    await expect(createLightningInvoice(1, "credits a")).rejects.toMatchObject({
+      refused: true, message: "Lightning request failed: node offline; Strike: Strike request failed: 401",
+    });
+
+    // A 4xx on quote generation cancels the unpaid shell invoice and counts as refused.
+    fetchMock.mockResolvedValueOnce(reply({ status: "ERROR", reason: "node offline" }, 500))
+      .mockResolvedValueOnce(strikeInvoiceCreated())
+      .mockResolvedValueOnce(reply({ data: { code: "FORBIDDEN" } }, 403))
+      .mockResolvedValueOnce(strikeInvoiceStatus("CANCELLED"));
+    await expect(createLightningInvoice(1, "credits a")).rejects.toMatchObject({
+      refused: true, message: "Lightning request failed: node offline; Strike: Strike quote failed: 403",
+    });
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(`https://api.strike.me/v1/invoices/${STRIKE_INVOICE_ID}/cancel`);
+
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(reply({ data: { code: "UNAUTHORIZED" } }, 401));
+    const error = await createLightningInvoice(1, "credits a").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as { refused?: boolean }).refused).toBeUndefined();
+
+    fetchMock.mockResolvedValueOnce(reply({ status: "ERROR", reason: "node offline" }, 500))
+      .mockResolvedValueOnce(new Response("<html>502</html>", { status: 502 }));
+    const unknown = await createLightningInvoice(1, "credits a").catch((e: unknown) => e);
+    expect((unknown as { refused?: boolean }).refused).toBeUndefined();
+
+    fetchMock.mockResolvedValueOnce(reply({ status: "ERROR", reason: "node offline" }, 500))
+      .mockResolvedValueOnce(strikeInvoiceCreated())
+      .mockResolvedValueOnce(new Response("<html>502</html>", { status: 502 }));
+    const quoteUnknown = await createLightningInvoice(1, "credits a").catch((e: unknown) => e);
+    expect((quoteUnknown as { refused?: boolean }).refused).toBeUndefined();
+  });
+
+  it.each([
+    ["PAID", "0.00000001", "SETTLED"],
+    ["PAID", "0.000001", "SETTLED"],
+    ["PENDING", "0.00000001", "ACCEPTED"],
+    ["CANCELLED", "0.00000001", "CANCELED"],
+    ["UNPAID", "0.00000001", "OPEN"],
+  ])("reads Strike %s (%s BTC) as %s", async (strikeState, amount, state) => {
+    fetchMock.mockResolvedValue(strikeInvoiceStatus(strikeState, amount));
+
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH.toUpperCase(), STRIKE)).resolves.toBe(state);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`https://api.strike.me/v1/invoices/${STRIKE_INVOICE_ID}`);
+    expect(init.headers.Authorization).toBe("Bearer strike-key");
+  });
+
+  it("refuses to settle a PAID Strike invoice with an unexpected, missing, or malformed amount or currency", async () => {
+    fetchMock.mockResolvedValueOnce(strikeInvoiceStatus("PAID", "0.00000000", "BTC"));
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("amount does not match");
+
+    fetchMock.mockResolvedValueOnce(strikeInvoiceStatus("PAID", "1.00", "USD"));
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("amount does not match");
+
+    fetchMock.mockResolvedValueOnce(reply({ invoiceId: STRIKE_INVOICE_ID, state: "PAID", amount: { amount: "invalid", currency: "BTC" } }));
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("amount does not match");
+
+    fetchMock.mockResolvedValueOnce(reply({ invoiceId: STRIKE_INVOICE_ID, state: "PAID" }));
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("amount does not match");
+
+    fetchMock.mockResolvedValueOnce(strikeInvoiceStatus("PAID", "0.000000001", "BTC"));
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("amount does not match");
+  });
+
+  it("rejects unknown Strike invoice states", async () => {
+    fetchMock.mockResolvedValue(strikeInvoiceStatus("EXPIRED"));
+
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("Unexpected Strike invoice state");
+  });
+
+  it("fails when Strike cannot look up the invoice", async () => {
+    fetchMock.mockResolvedValue(reply({ data: { code: "NOT_FOUND" } }, 404));
+
+    await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("Strike lookup failed: 404");
   });
 });
