@@ -227,6 +227,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       amountSats: begun.amountSats,
       bolt11: lightningInvoice.bolt11,
       paymentHash: lightningInvoice.paymentHash,
+      strikeInvoiceId: lightningInvoice.strikeInvoiceId,
       expiresAt: lightningInvoice.expiresAt,
       serverSecret,
     });

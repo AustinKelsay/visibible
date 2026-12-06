@@ -27,10 +27,10 @@ const hash = "ab".repeat(32);
 const lookup = vi.mocked(lookupLightningInvoiceState);
 
 /** Save an invoice the way the purchase route does; its expiry is one hour away. */
-async function createInvoice(invoiceId = "purchase", paymentHash = hash) {
+async function createInvoice(invoiceId = "purchase", paymentHash = hash, strikeInvoiceId?: string) {
   await t.mutation(api.invoices.createInvoice, {
     invoiceId, sid: "buyer", amountUsd: 1, amountSats: 1000, bolt11: `lnbc-${invoiceId}`,
-    paymentHash, expiresAt: Date.now() + HOUR, serverSecret: "test-secret",
+    paymentHash, strikeInvoiceId, expiresAt: Date.now() + HOUR, serverSecret: "test-secret",
   });
 }
 /** Run every scheduled look until none is left, one scheduled time at a time so each look sees its own clock. */
@@ -61,6 +61,7 @@ beforeEach(async () => {
   t = convexTest(schema, modules);
   vi.stubEnv("CONVEX_SERVER_SECRET", "test-secret");
   vi.stubEnv("LNURL_PAY_URL", "https://node.example/lnurlp/pay");
+  vi.stubEnv("STRIKE_API_KEY", "");
   lookup.mockReset().mockResolvedValue("OPEN");
   await t.run(async (ctx) => {
     await ctx.db.insert("sessions", { sid: "buyer", credits: 0, tier: "free", createdAt: 1, lastSeenAt: 1, expiresAt: 2 });
@@ -81,7 +82,16 @@ describe("settlement without a browser", () => {
     expect(after.session).toMatchObject({ credits: 100, tier: "paid" });
     expect(after.ledger).toEqual([expect.objectContaining({ invoiceId: "purchase", delta: 100, reason: "purchase" })]);
     expect(lookup).toHaveBeenCalledTimes(3);
-    expect(lookup).toHaveBeenCalledWith(hash);
+    expect(lookup).toHaveBeenCalledWith(hash, undefined);
+  });
+
+  it("looks up an invoice Strike made on Strike", async () => {
+    vi.stubEnv("STRIKE_API_KEY", "strike-key");
+    lookup.mockResolvedValue("SETTLED");
+    await createInvoice("purchase", hash, "strike-invoice");
+    await runToEnd();
+    expect(lookup).toHaveBeenCalledWith(hash, { invoiceId: "strike-invoice", amountSats: 1000 });
+    expect((await saved()).session).toMatchObject({ credits: 100 });
   });
 
   it("spreads its looks out, looks once more just after expiry, then marks the invoice expired", async () => {
@@ -268,6 +278,35 @@ describe("invoices that were never scheduled", () => {
     lookup.mockResolvedValue("SETTLED");
     expect(await t.mutation(internal.invoiceReconciliation.sweepUnscheduled, {})).toEqual({ configured: true, scheduled: 1 });
     await runToEnd();
+    expect((await saved()).session?.credits).toBe(100);
+  });
+
+  it("waits to schedule a Strike invoice until Convex has STRIKE_API_KEY, then catches up", async () => {
+    await createInvoice("strike-purchase", hash, "strike-invoice");
+    expect(await t.mutation(internal.invoiceReconciliation.sweepUnscheduled, {})).toEqual({ configured: true, scheduled: 0 });
+    await runToEnd();
+    expect(lookup).not.toHaveBeenCalled();
+    expect((await saved()).invoices[0].reconcileAt).toBeUndefined();
+
+    vi.stubEnv("STRIKE_API_KEY", "strike-key");
+    lookup.mockResolvedValue("SETTLED");
+    expect(await t.mutation(internal.invoiceReconciliation.sweepUnscheduled, {})).toEqual({ configured: true, scheduled: 1 });
+    await runToEnd();
+    expect(lookup).toHaveBeenCalledWith(hash, { invoiceId: "strike-invoice", amountSats: 1000 });
+    expect((await saved()).session?.credits).toBe(100);
+  });
+
+  it("does not let unscheduled node invoices starve Strike invoices when only STRIKE_API_KEY is set", async () => {
+    vi.stubEnv("LNURL_PAY_URL", "");
+    for (let i = 0; i < 30; i++) await seedLegacy("pending", `node-${i}`, i.toString(16).padStart(64, "0"));
+    await createInvoice("strike-only", hash, "strike-invoice");
+
+    vi.stubEnv("STRIKE_API_KEY", "strike-key");
+    lookup.mockResolvedValue("SETTLED");
+    expect(await t.mutation(internal.invoiceReconciliation.sweepUnscheduled, {})).toEqual({ configured: true, scheduled: 1 });
+    await runToEnd();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledWith(hash, { invoiceId: "strike-invoice", amountSats: 1000 });
     expect((await saved()).session?.credits).toBe(100);
   });
 });
