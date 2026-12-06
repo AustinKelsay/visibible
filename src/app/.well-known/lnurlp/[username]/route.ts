@@ -2,6 +2,9 @@ import { checkIpRateLimit } from "@/lib/route-rate-limit";
 
 const LNURLP_UPSTREAM_ORIGIN = "https://tower.taila60b27.ts.net:10000";
 const LNURLP_UPSTREAM_TIMEOUT_MS = 10_000;
+const LNURLP_UPSTREAM_TIMEOUT_WITH_FALLBACK_MS = 3_000;
+const LNURLP_FALLBACK_TIMEOUT_MS = 5_000;
+const LNURLP_FALLBACK_USERNAME = "pay";
 
 interface RouteParams {
   params: Promise<{ username: string }>;
@@ -18,6 +21,39 @@ function lnurlpResponse(body: string, status: number) {
   });
 }
 
+function getFallbackUrl(username: string, incomingSearchParams: URLSearchParams): string | null {
+  if (username.toLowerCase() !== LNURLP_FALLBACK_USERNAME) return null;
+  const raw = process.env.LNURLP_FALLBACK_URL?.trim();
+  if (!raw) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  for (const [key, value] of incomingSearchParams) {
+    if (!url.searchParams.has(key)) {
+      url.searchParams.append(key, value);
+    }
+  }
+  return url.toString();
+}
+
+async function fetchFallback(fallbackUrl: string): Promise<Response | null> {
+  try {
+    const fallback = await fetch(fallbackUrl, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(LNURLP_FALLBACK_TIMEOUT_MS),
+    });
+    if (!fallback.ok) return null;
+    return lnurlpResponse(await fallback.text(), fallback.status);
+  } catch {
+    return null;
+  }
+}
+
 // Vercel reserves /.well-known, so LUD-16 discovery is proxied here instead of in vercel.json.
 export async function GET(request: Request, { params }: RouteParams) {
   const limit = await checkIpRateLimit(request, "lnurlp");
@@ -25,21 +61,40 @@ export async function GET(request: Request, { params }: RouteParams) {
     return lnurlpResponse(JSON.stringify({ status: "ERROR", reason: "Too many requests" }), 429);
   }
   const { username } = await params;
-  const { search } = new URL(request.url);
-  const upstreamUrl = `${LNURLP_UPSTREAM_ORIGIN}/.well-known/lnurlp/${encodeURIComponent(username)}${search}`;
+  const requestUrl = new URL(request.url);
+  const upstreamUrl = `${LNURLP_UPSTREAM_ORIGIN}/.well-known/lnurlp/${encodeURIComponent(username)}${requestUrl.search}`;
+  const fallbackUrl = getFallbackUrl(username, requestUrl.searchParams);
+  const upstreamTimeoutMs = fallbackUrl
+    ? LNURLP_UPSTREAM_TIMEOUT_WITH_FALLBACK_MS
+    : LNURLP_UPSTREAM_TIMEOUT_MS;
 
+  let primary: { body: string; status: number } | null = null;
   try {
     const upstream = await fetch(upstreamUrl, {
       headers: { Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(LNURLP_UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(upstreamTimeoutMs),
     });
-
-    return lnurlpResponse(await upstream.text(), upstream.status);
+    primary = { body: await upstream.text(), status: upstream.status };
   } catch {
-    return lnurlpResponse(
-      JSON.stringify({ status: "ERROR", reason: "Lightning service unavailable" }),
-      502
-    );
+    primary = null;
   }
+
+  if (primary && primary.status < 500) {
+    return lnurlpResponse(primary.body, primary.status);
+  }
+
+  if (fallbackUrl) {
+    const fallbackResponse = await fetchFallback(fallbackUrl);
+    if (fallbackResponse) return fallbackResponse;
+  }
+
+  if (primary) {
+    return lnurlpResponse(primary.body, primary.status);
+  }
+
+  return lnurlpResponse(
+    JSON.stringify({ status: "ERROR", reason: "Lightning service unavailable" }),
+    502
+  );
 }
