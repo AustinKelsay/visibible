@@ -1,7 +1,7 @@
 # Generic engine release status
 
 **Strike Invoices API fallback for credit purchases (6 December 2026, 19:05 UTC).** `main` at `786154b0` (#589, #590; closes #527) went out Convex first (`unique-impala-244`), then Vercel `dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG`.
-- When `LNURL_PAY_URL` fails or is unset and `STRIKE_API_KEY` is set, credit purchases fall back to Strike's Invoices API (`POST /v1/invoices` + `/quote`, settled via `GET /v1/invoices/{id}` in both browser routes and Convex background reconciliation) within a 25 s creation deadline; tower behavior is unchanged while tower is up. Also overrides `ws` to `^8.23.1` for GHSA-37g9-w4hg-h9qr (#590).
+- When `LNURL_PAY_URL` fails or is unset and `STRIKE_API_KEY` is set, credit purchases fall back to Strike's Invoices API (`POST /v1/invoices` + `/quote`, settled via `GET /v1/invoices/{id}` in both browser routes and Convex background reconciliation) using a 25 s creation budget; the tower path is unchanged whenever tower returns a valid invoice. Also overrides `ws` to `^8.23.1` for GHSA-37g9-w4hg-h9qr (#590).
 - Smoke: `/api/version` returns `dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG`, `/api/readiness` returns `ready`, and Convex `invoiceReconciliation:status` answers cleanly. No spend, no test writes ([deployment](2026-12-06-strike-invoice-fallback/deployment.json)).
 
 **Contents dots only where the wall shows a picture (27 November 2026, 19:10 UTC).** On the owner's "end to end", `main` at `b7b46a15` (#587) went out Convex only; the frontend stays `dpl_42kXK9k4zomCk6MoFzfcJdL5Emr3`.

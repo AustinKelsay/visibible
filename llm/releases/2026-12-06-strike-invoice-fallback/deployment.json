@@ -5,7 +5,7 @@
   "release": {
     "pullRequests": [589, 590],
     "commit": "786154b0 (main)",
-    "summary": "Credit purchases now fall back to Strike's Invoices API (POST /v1/invoices + POST /v1/invoices/{id}/quote, lookup via GET /v1/invoices/{id}) when LNURL_PAY_URL fails or is unset and STRIKE_API_KEY is set, with a shared 25 s creation deadline inside Convex's 30 s purchase-intent window and backend-aware background reconciliation (#589, closes #527). Also overrides ws to ^8.23.1 to clear high-severity advisory GHSA-37g9-w4hg-h9qr (#590).",
+    "summary": "Credit purchases now fall back to Strike's Invoices API (POST /v1/invoices + POST /v1/invoices/{id}/quote, lookup via GET /v1/invoices/{id}) when LNURL_PAY_URL fails or is unset and STRIKE_API_KEY is set, using a shared 25 s creation budget intended to leave headroom within Convex's 30 s purchase-intent window and backend-aware background reconciliation (#589, closes #527). Also overrides ws to ^8.23.1 to clear high-severity advisory GHSA-37g9-w4hg-h9qr (#590).",
     "cause": "When the owner's Lightning node (tower) was offline, credit purchases failed with no automatic fallback (#527); CI was also blocked by GHSA-37g9-w4hg-h9qr on ws <= 8.22.2 pinned by convex.",
     "leftOut": "Nothing else was waiting: main since the previous release (b7b46a15) held only record PR #588, #590, and #589."
   },
@@ -24,8 +24,9 @@
     "beforeRelease": "PR #590 (b72ccc33): npm ci, lint (0 errors), typecheck, 159 files / 1,753 tests, npm audit (0 high/critical), Sol-loop 1 round APPROVE, CodeRabbit 0 comments, GitHub quality-gates green. PR #589 (e021e2bb, zero-diff rebase of 22259904): typecheck, lint (0 errors), 5 payment test suites (86/86) with STRIKE_API_KEY set in env, live Strike Invoices API fallback test (100-sat BOLT11, OPEN -> cancel -> CANCELED), Sol-loop 3 rounds with GPT-6.2 Sol on xhigh APPROVE at 22259904 (2 nits deferred as follow-ups), CodeRabbit 0 comments, GitHub quality-gates green including production build."
   },
   "rollback": {
-    "convex": "Push Convex from b7b46a15 (or 1e360954) from a clean checkout.",
-    "vercel": "Promote dpl_42kXK9k4zomCk6MoFzfcJdL5Emr3 back to production."
+    "beforeRollback": "First stop issuing new Strike invoices by removing STRIKE_API_KEY from Vercel Production while keeping Convex at 786154b0 (with STRIKE_API_KEY set) so in-flight Strike invoices can settle through background reconciliation or expire; if rolling back sooner, check open Strike invoices via invoiceReconciliation:status / Strike dashboard, cancel unpaid ones, and confirm any paid ones before removing Strike lookup support.",
+    "convex": "Once no open Strike invoices remain, roll back Convex from b7b46a15 (or 1e360954) while retaining optional strikeInvoiceId: v.optional(v.string()) in convex/schema.ts so any stored Strike invoice rows still pass schema validation.",
+    "vercel": "After open Strike invoices have settled or expired (or if none exist), promote dpl_42kXK9k4zomCk6MoFzfcJdL5Emr3 back to production."
   },
   "productionWrites": [
     "Set STRIKE_API_KEY in Convex prod (unique-impala-244) and Vercel Production.",
