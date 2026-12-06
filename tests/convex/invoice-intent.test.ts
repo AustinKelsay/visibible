@@ -55,6 +55,7 @@ beforeEach(async () => {
   t = convexTest(schema, modules);
   failNextSave = false;
   vi.stubEnv("CONVEX_SERVER_SECRET", "test-secret");
+  vi.stubEnv("STRIKE_API_KEY", "");
   vi.mocked(getBtcPrice).mockReset().mockResolvedValue(100_000);
   vi.mocked(createLightningInvoice).mockReset().mockImplementation(async () => ({
     bolt11: `lnbc-test-${++hashes}`,

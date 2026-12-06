@@ -19,6 +19,9 @@ export interface LightningInvoice {
 
 const STRIKE_API_URL = "https://api.strike.me/v1";
 const STRIKE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REQUEST_TIMEOUT_MS = 10_000;
+/** Total upstream budget for invoice creation, leaving headroom inside Convex's 30s in-progress window. */
+const CREATE_INVOICE_DEADLINE_MS = 25_000;
 
 function getPayUrl(): string {
   const payUrl = process.env.LNURL_PAY_URL;
@@ -42,7 +45,7 @@ export class LightningRefusedError extends Error {
 async function getLnurlJson(url: URL): Promise<Record<string, unknown>> {
   const response = await fetch(url, {
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const body = await response.json().catch(() => null) as Record<string, unknown> | null;
 
@@ -73,9 +76,10 @@ export async function createLightningInvoice(
   amountSats: number,
   comment: string
 ): Promise<LightningInvoice> {
+  const deadline = Date.now() + CREATE_INVOICE_DEADLINE_MS;
   const strikeApiKey = getStrikeApiKey();
   if (!process.env.LNURL_PAY_URL && strikeApiKey) {
-    return createStrikeInvoice(strikeApiKey, amountSats, comment);
+    return createStrikeInvoice(strikeApiKey, amountSats, comment, deadline);
   }
 
   try {
@@ -83,7 +87,7 @@ export async function createLightningInvoice(
   } catch (error) {
     if (!strikeApiKey) throw error;
     try {
-      return await createStrikeInvoice(strikeApiKey, amountSats, comment);
+      return await createStrikeInvoice(strikeApiKey, amountSats, comment, deadline);
     } catch (strikeError) {
       const message = `${(error as Error).message}; Strike: ${(strikeError as Error).message}`;
       throw error instanceof LightningRefusedError && strikeError instanceof LightningRefusedError
@@ -106,7 +110,12 @@ async function createLnurlInvoice(amountSats: number, comment: string): Promise<
   return readInvoice(pr, amountSats);
 }
 
-async function strikeRequest(apiKey: string, path: string, init?: RequestInit): Promise<Response> {
+async function strikeRequest(
+  apiKey: string,
+  path: string,
+  init?: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
   return fetch(`${STRIKE_API_URL}${path}`, {
     ...init,
     headers: {
@@ -115,8 +124,16 @@ async function strikeRequest(apiKey: string, path: string, init?: RequestInit): 
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
+}
+
+function remainingTimeoutMs(deadline: number): number {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    throw new Error("Strike request timed out");
+  }
+  return Math.min(REQUEST_TIMEOUT_MS, remaining);
 }
 
 /** Satoshis as Strike's decimal BTC string, and back, using exact integer arithmetic. */
@@ -139,14 +156,19 @@ function btcToSats(btc: unknown): number {
   return Number.isSafeInteger(sats) ? sats : NaN;
 }
 
-async function createStrikeInvoice(apiKey: string, amountSats: number, comment: string): Promise<LightningInvoice> {
+async function createStrikeInvoice(
+  apiKey: string,
+  amountSats: number,
+  comment: string,
+  deadline: number
+): Promise<LightningInvoice> {
   const response = await strikeRequest(apiKey, "/invoices", {
     method: "POST",
     body: JSON.stringify({
       amount: { amount: satsToBtc(amountSats), currency: "BTC" },
       description: comment,
     }),
-  });
+  }, remainingTimeoutMs(deadline));
   const body = await response.json().catch(() => null) as {
     invoiceId?: unknown;
   } | null;
@@ -165,14 +187,17 @@ async function createStrikeInvoice(apiKey: string, amountSats: number, comment: 
 
   const quoteResponse = await strikeRequest(apiKey, `/invoices/${strikeInvoiceId}/quote`, {
     method: "POST",
-  });
+  }, remainingTimeoutMs(deadline));
   const quoteBody = await quoteResponse.json().catch(() => null) as {
     lnInvoice?: unknown;
   } | null;
 
   if (quoteResponse.status >= 400 && quoteResponse.status < 500) {
-    // No Lightning quote was issued; best-effort cancel the unpaid shell invoice.
-    await strikeRequest(apiKey, `/invoices/${strikeInvoiceId}/cancel`, { method: "PATCH" }).catch(() => {});
+    // No Lightning quote was issued; best-effort cancel the unpaid shell invoice within remaining budget.
+    const cancelBudget = Math.min(3_000, deadline - Date.now());
+    if (cancelBudget > 0) {
+      await strikeRequest(apiKey, `/invoices/${strikeInvoiceId}/cancel`, { method: "PATCH" }, cancelBudget).catch(() => {});
+    }
     throw new LightningRefusedError(`Strike quote failed: ${quoteResponse.status}`);
   }
   if (!quoteResponse.ok || !quoteBody) {

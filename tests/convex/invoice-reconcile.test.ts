@@ -61,6 +61,7 @@ beforeEach(async () => {
   t = convexTest(schema, modules);
   vi.stubEnv("CONVEX_SERVER_SECRET", "test-secret");
   vi.stubEnv("LNURL_PAY_URL", "https://node.example/lnurlp/pay");
+  vi.stubEnv("STRIKE_API_KEY", "");
   lookup.mockReset().mockResolvedValue("OPEN");
   await t.run(async (ctx) => {
     await ctx.db.insert("sessions", { sid: "buyer", credits: 0, tier: "free", createdAt: 1, lastSeenAt: 1, expiresAt: 2 });

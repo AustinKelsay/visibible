@@ -26,6 +26,7 @@ function reply(body: unknown, status = 200): Response {
 
 beforeEach(() => {
   vi.stubEnv("LNURL_PAY_URL", PAY_URL);
+  vi.stubEnv("STRIKE_API_KEY", "");
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
 });
@@ -271,6 +272,39 @@ describe("Strike fallback", () => {
     fetchMock.mockResolvedValue(strikeInvoiceStatus("EXPIRED"));
 
     await expect(lookupLightningInvoiceState(PAYMENT_HASH, STRIKE)).rejects.toThrow("Unexpected Strike invoice state");
+  });
+
+  it("bounds sequential fallback requests inside the 25s total deadline", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = 1_791_950_154_000;
+    vi.setSystemTime(start);
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+    try {
+      fetchMock
+        .mockImplementationOnce(async () => { vi.setSystemTime(start + 10_000); throw new TypeError("timeout"); })
+        .mockImplementationOnce(async () => { vi.setSystemTime(start + 19_900); return strikeInvoiceCreated(); })
+        .mockResolvedValueOnce(strikeQuoted());
+
+      await expect(createLightningInvoice(1, "credits slow")).resolves.toMatchObject({ strikeInvoiceId: STRIKE_INVOICE_ID });
+      // Tower gets 10s, Strike create gets 10s (15s left), Strike quote is capped to the 5.1s remaining.
+      expect(timeoutSpy.mock.calls.map(([ms]) => ms)).toEqual([10_000, 10_000, 5_100]);
+
+      // If the 25s budget is already exhausted before quote starts, abort before issuing the quote call.
+      fetchMock.mockReset();
+      vi.setSystemTime(start);
+      fetchMock
+        .mockImplementationOnce(async () => { vi.setSystemTime(start + 15_000); throw new TypeError("timeout"); })
+        .mockImplementationOnce(async () => { vi.setSystemTime(start + 25_100); return strikeInvoiceCreated(); });
+
+      const err = await createLightningInvoice(1, "credits expired").catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toContain("Strike request timed out");
+      expect((err as { refused?: boolean }).refused).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      timeoutSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("fails when Strike cannot look up the invoice", async () => {
