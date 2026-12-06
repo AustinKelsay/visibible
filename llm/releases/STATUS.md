@@ -1,5 +1,9 @@
 # Generic engine release status
 
+**Strike Invoices API fallback for credit purchases (6 December 2026, 19:05 UTC).** `main` at `786154b0` (#589, #590; closes #527) went out Convex first (`unique-impala-244`), then Vercel `dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG`.
+- When `LNURL_PAY_URL` fails or is unset and `STRIKE_API_KEY` is set, credit purchases fall back to Strike's Invoices API (`POST /v1/invoices` + `/quote`, settled via `GET /v1/invoices/{id}` in both browser routes and Convex background reconciliation) using a 25 s creation budget; the tower path is unchanged whenever tower returns a valid invoice. Also overrides `ws` to `^8.23.1` for GHSA-37g9-w4hg-h9qr (#590).
+- Smoke: `/api/version` returns `dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG`, `/api/readiness` returns `ready`, and Convex `invoiceReconciliation:status` answers cleanly. No spend, no test writes ([deployment](2026-12-06-strike-invoice-fallback/deployment.json)).
+
 **Contents dots only where the wall shows a picture (27 November 2026, 19:10 UTC).** On the owner's "end to end", `main` at `b7b46a15` (#587) went out Convex only; the frontend stays `dpl_42kXK9k4zomCk6MoFzfcJdL5Emr3`.
 - A dot needs a verse Contents shows (not past the chapter's last verse) whose tile picture, by the wall's own picture rule, is visible and still has its file. These were #585's two declined follow-ups.
 - Smoke: production Convex and visibible.com at 390×664 still mark Genesis 1–2 and Acts 13–14. Nothing painted, no spend ([deployment](2026-11-27-dots-match-wall/deployment.json)).
