@@ -1,0 +1,35 @@
+{
+  "authorization": [
+    "Owner asked to implement #527 Option 1 with Strike, triggered \"full send\", approved clearing the ws audit via separate PR #590, added STRIKE_API_KEY in the Vercel dashboard (\"ok added it through the dashboard\"), and confirmed recording the release."
+  ],
+  "release": {
+    "pullRequests": [589, 590],
+    "commit": "786154b0 (main)",
+    "summary": "Credit purchases now fall back to Strike's Invoices API (POST /v1/invoices + POST /v1/invoices/{id}/quote, lookup via GET /v1/invoices/{id}) when LNURL_PAY_URL fails or is unset and STRIKE_API_KEY is set, with a shared 25 s creation deadline inside Convex's 30 s purchase-intent window and backend-aware background reconciliation (#589, closes #527). Also overrides ws to ^8.23.1 to clear high-severity advisory GHSA-37g9-w4hg-h9qr (#590).",
+    "cause": "When the owner's Lightning node (tower) was offline, credit purchases failed with no automatic fallback (#527); CI was also blocked by GHSA-37g9-w4hg-h9qr on ws <= 8.22.2 pinned by convex.",
+    "leftOut": "Nothing else was waiting: main since the previous release (b7b46a15) held only record PR #588, #590, and #589."
+  },
+  "deploy": {
+    "steps": [
+      {
+        "at": "2026-12-06T19:04:25Z",
+        "commit": "786154b0",
+        "convex": "Set STRIKE_API_KEY in Convex prod (unique-impala-244) and pushed from a clean detached checkout of origin/main with no .env.local in .claude/worktrees/release (dry run first; no index deleted).",
+        "vercel": "Confirmed STRIKE_API_KEY in Vercel Production secrets and deployed dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG from .claude/worktrees/release, aliased to https://visibible.com at 2026-12-06T19:05:47Z."
+      }
+    ]
+  },
+  "smoke": {
+    "after": "GET https://visibible.com/api/version returned dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG; GET https://visibible.com/api/readiness returned ready (35 ms); GET https://visibible.com/ returned 307; Convex prod invoiceReconciliation:status returned cleanly. No invoices created in production, nothing painted, no spend.",
+    "beforeRelease": "PR #590 (b72ccc33): npm ci, lint (0 errors), typecheck, 159 files / 1,753 tests, npm audit (0 high/critical), Sol-loop 1 round APPROVE, CodeRabbit 0 comments, GitHub quality-gates green. PR #589 (e021e2bb, zero-diff rebase of 22259904): typecheck, lint (0 errors), 5 payment test suites (86/86) with STRIKE_API_KEY set in env, live Strike Invoices API fallback test (100-sat BOLT11, OPEN -> cancel -> CANCELED), Sol-loop 3 rounds with GPT-6.2 Sol on xhigh APPROVE at 22259904 (2 nits deferred as follow-ups), CodeRabbit 0 comments, GitHub quality-gates green including production build."
+  },
+  "rollback": {
+    "convex": "Push Convex from b7b46a15 (or 1e360954) from a clean checkout.",
+    "vercel": "Promote dpl_42kXK9k4zomCk6MoFzfcJdL5Emr3 back to production."
+  },
+  "productionWrites": [
+    "Set STRIKE_API_KEY in Convex prod (unique-impala-244) and Vercel Production.",
+    "One Convex production push and one Vercel production deployment."
+  ],
+  "spend": "None."
+}
