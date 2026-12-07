@@ -53,15 +53,20 @@ describe("GET /.well-known/lnurlp/[username]", () => {
     );
   });
 
-  it("returns an LNURL error with 502 when the upstream is unreachable", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+  it("returns an LNURL error with 502 when the upstream is unreachable or returns a bodyless status", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response(null, { status: 204 })));
 
-    const response = await callRoute("https://visibible.com/.well-known/lnurlp/pay", "pay");
+    const unreachable = await callRoute("https://visibible.com/.well-known/lnurlp/pay", "pay");
+    expect(unreachable.status).toBe(502);
+    expect(unreachable.headers.get("cache-control")).toBe("no-store");
+    expect(unreachable.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await unreachable.json()).toEqual({ status: "ERROR", reason: "Lightning service unavailable" });
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("access-control-allow-origin")).toBe("*");
-    expect(await response.json()).toEqual({ status: "ERROR", reason: "Lightning service unavailable" });
+    const bodyless = await callRoute("https://visibible.com/.well-known/lnurlp/pay", "pay");
+    expect(bodyless.status).toBe(502);
+    expect(await bodyless.json()).toEqual({ status: "ERROR", reason: "Lightning service unavailable" });
   });
 
   describe("LNURLP_FALLBACK_URL", () => {
@@ -84,13 +89,13 @@ describe("GET /.well-known/lnurlp/[username]", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       try {
-        const response = await callRoute("https://visibible.com/.well-known/lnurlp/pay?nostr=1", "pay");
+        const response = await callRoute("https://visibible.com/.well-known/lnurlp/pay?nostr=1&tag=a&tag=b", "pay");
 
         expect(response.status).toBe(200);
         expect(response.headers.get("cache-control")).toBe("no-store");
         expect(response.headers.get("access-control-allow-origin")).toBe("*");
         expect(await response.text()).toBe(FALLBACK_BODY);
-        expect(fetchMock.mock.calls[1][0]).toBe(`${FALLBACK}?nostr=1`);
+        expect(fetchMock.mock.calls[1][0]).toBe(`${FALLBACK}?nostr=1&tag=a&tag=b`);
         expect(timeoutSpy.mock.calls.map(([ms]) => ms)).toEqual([3_000, 5_000]);
       } finally {
         timeoutSpy.mockRestore();

@@ -32,8 +32,9 @@ function getFallbackUrl(username: string, incomingSearchParams: URLSearchParams)
     return null;
   }
   if (url.protocol !== "https:") return null;
+  const configuredKeys = new Set(url.searchParams.keys());
   for (const [key, value] of incomingSearchParams) {
-    if (!url.searchParams.has(key)) {
+    if (!configuredKeys.has(key)) {
       url.searchParams.append(key, value);
     }
   }
@@ -68,20 +69,20 @@ export async function GET(request: Request, { params }: RouteParams) {
     ? LNURLP_UPSTREAM_TIMEOUT_WITH_FALLBACK_MS
     : LNURLP_UPSTREAM_TIMEOUT_MS;
 
-  let primary: { body: string; status: number } | null = null;
+  let primaryResponse: Response | null = null;
   try {
     const upstream = await fetch(upstreamUrl, {
       headers: { Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(upstreamTimeoutMs),
     });
-    primary = { body: await upstream.text(), status: upstream.status };
+    primaryResponse = lnurlpResponse(await upstream.text(), upstream.status);
   } catch {
-    primary = null;
+    primaryResponse = null;
   }
 
-  if (primary && primary.status < 500) {
-    return lnurlpResponse(primary.body, primary.status);
+  if (primaryResponse && primaryResponse.status < 500) {
+    return primaryResponse;
   }
 
   if (fallbackUrl) {
@@ -89,8 +90,8 @@ export async function GET(request: Request, { params }: RouteParams) {
     if (fallbackResponse) return fallbackResponse;
   }
 
-  if (primary) {
-    return lnurlpResponse(primary.body, primary.status);
+  if (primaryResponse) {
+    return primaryResponse;
   }
 
   return lnurlpResponse(
