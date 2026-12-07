@@ -1,0 +1,35 @@
+{
+  "authorization": [
+    "Owner asked to implement Option 2 from #527 (pay@visibible.com zap/tip fallback), supplied their Strike Lightning address (btc_gus@strike.me), and confirmed recording the release."
+  ],
+  "release": {
+    "pullRequests": [592],
+    "commit": "56e62328 (main)",
+    "summary": "GET /.well-known/lnurlp/pay (case-insensitive) now falls back to LNURLP_FALLBACK_URL (https://strike.me/.well-known/lnurlp/btc_gus) when tower is unreachable, returns a bodyless status, or returns 5xx, using a 3 s primary timeout while preserving tower's 200 and 4xx responses and leaving all other usernames unchanged. Frontend only; Convex is unchanged.",
+    "cause": "Option 2 from #527: keep pay@visibible.com zaps and tips payable when the owner's Lightning node (tower) is offline.",
+    "leftOut": "Nothing else was waiting: main since the previous release (786154b0) held only record PR #591 and #592."
+  },
+  "deploy": {
+    "steps": [
+      {
+        "at": "2026-12-07T15:19:44Z",
+        "commit": "56e62328",
+        "convex": "Not deployed: no backend change. Production stays at 786154b0 on unique-impala-244.",
+        "vercel": "Set LNURLP_FALLBACK_URL=https://strike.me/.well-known/lnurlp/btc_gus in Vercel Production and deployed dpl_9eUMAaXpJLpQ4D8zbwEfzUrNkapd from .claude/worktrees/release, aliased to https://visibible.com."
+      }
+    ]
+  },
+  "smoke": {
+    "after": "GET https://visibible.com/api/version returned dpl_9eUMAaXpJLpQ4D8zbwEfzUrNkapd; GET https://visibible.com/.well-known/lnurlp/pay returned 200 OK from tower (pay@visibible.com, unchanged while tower is up); GET https://visibible.com/.well-known/lnurlp/nobody returned 404 (unknown user); GET https://strike.me/.well-known/lnurlp/btc_gus returned 200 OK with allowsNostr: true. No invoices created, no spend.",
+    "beforeRelease": "typecheck, eslint (0 errors), and src/app/__tests__/lnurlp-route.test.ts (10/10 tests) passed on 7dae1324; CodeRabbit CLI and GitHub CodeRabbit passed with 0 open comments; GitHub quality-gates green."
+  },
+  "rollback": {
+    "convex": "Nothing to roll back.",
+    "vercel": "Promote dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG back to production (and optionally remove LNURLP_FALLBACK_URL from Vercel Production)."
+  },
+  "productionWrites": [
+    "Set LNURLP_FALLBACK_URL in Vercel Production.",
+    "One Vercel production deployment."
+  ],
+  "spend": "None."
+}
