@@ -1,5 +1,9 @@
 # Generic engine release status
 
+**LNURL-pay fallback for `pay@visibible.com` zaps and tips (7 December 2026, 15:19 UTC).** `main` at `56e62328` (#592, Option 2 of #527) went out Vercel only (`dpl_9eUMAaXpJLpQ4D8zbwEfzUrNkapd`); Convex stays at `786154b0` on `unique-impala-244`.
+- `GET /.well-known/lnurlp/pay` (case-insensitive) falls back to `LNURLP_FALLBACK_URL` (`https://strike.me/.well-known/lnurlp/btc_gus`) after a 3 s primary timeout when tower is unreachable, returns a bodyless status, or returns `5xx`; tower's `200`/`4xx` responses and all other usernames are unchanged.
+- Smoke: `/api/version` returns `dpl_9eUMAaXpJLpQ4D8zbwEfzUrNkapd`, `/.well-known/lnurlp/pay` returns `200` from tower, `nobody` returns `404`, and `https://strike.me/.well-known/lnurlp/btc_gus` returns `200` (`allowsNostr: true`). No spend ([deployment](2026-12-07-lnurlp-fallback/deployment.json)).
+
 **Strike Invoices API fallback for credit purchases (6 December 2026, 19:05 UTC).** `main` at `786154b0` (#589, #590; closes #527) went out Convex first (`unique-impala-244`), then Vercel `dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG`.
 - When `LNURL_PAY_URL` fails or is unset and `STRIKE_API_KEY` is set, credit purchases fall back to Strike's Invoices API (`POST /v1/invoices` + `/quote`, settled via `GET /v1/invoices/{id}` in both browser routes and Convex background reconciliation) using a 25 s creation budget; the tower path is unchanged whenever tower returns a valid invoice. Also overrides `ws` to `^8.23.1` for GHSA-37g9-w4hg-h9qr (#590).
 - Smoke: `/api/version` returns `dpl_55ymzLWxPRsjFsPRyYXS8Ne7seUG`, `/api/readiness` returns `ready`, and Convex `invoiceReconciliation:status` answers cleanly. No spend, no test writes ([deployment](2026-12-06-strike-invoice-fallback/deployment.json)).
