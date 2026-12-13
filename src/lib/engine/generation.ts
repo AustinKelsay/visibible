@@ -9,7 +9,9 @@
 import type { FunctionArgs } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { fetchImageModels, CREDIT_USD, DEFAULT_IMAGE_MODEL, canAffordImageGeneration, getProviderName } from "../image-models";
-import { buildGeminiImageRequest, directGeminiImageModels, parseGeminiImageResponse } from "../gemini-provider";
+import {
+  buildGeminiImageRequest, directGeminiImageModels, parseGeminiImageResponse, supportsDirectGeminiImageModel,
+} from "../gemini-provider";
 import { imageCapabilities, IMAGE_BILLING_VERSION } from "../image-catalog";
 import { extractNoImageText, extractOpenRouterUsageUsd, findResponseImageUrl, reportsZeroUsageUsd, summarizeNoImageResponse } from "../image-response";
 import { logApiFailure, logApiTimeout, logInfo, logSettlementEvent, logWarn, redactSid } from "../observability";
@@ -46,6 +48,10 @@ const THUMBNAIL_TIMEOUT_MS = 5_000;
 const PROVIDER_RETRIES = 2;
 const PROVIDER_RETRY_DELAYS_MS = [2000, 4000];
 const PROVIDER_RETRY_AFTER_CAP_MS = 10_000;
+const GEMINI_DEFAULT_COOLDOWN_MS = 60_000;
+const GEMINI_AUTH_COOLDOWN_MS = 300_000;
+const GEMINI_MIN_RETRY_AFTER_COOLDOWN_MS = 15_000;
+const GEMINI_MAX_RETRY_AFTER_COOLDOWN_MS = 300_000;
 
 // Provider answers that say nothing is wrong with this request, only that images cannot be made now: the key is refused or out
 // of credit (401, 402), the call timed out or was rate limited (408, 429), or the provider is down.
@@ -70,9 +76,9 @@ function retryAfterMs(header: string | null, now = Date.now()): number | null {
 class ProviderError extends Error {
   constructor(
     readonly status: number, reason: string, readonly limitSource: string | null = null, readonly providerCode: unknown = null,
-    readonly retryAfterMs: number | null = null,
+    readonly retryAfterMs: number | null = null, readonly providerLabel = "OpenRouter",
   ) {
-    super(`OpenRouter API error ${status}: ${reason}`);
+    super(`${providerLabel} API error ${status}: ${reason}`);
     this.name = "ProviderError";
   }
   get providerUnavailable(): boolean {
@@ -85,7 +91,7 @@ class ProviderError extends Error {
   }
 }
 
-async function readProviderError(response: Response): Promise<ProviderError> {
+async function readProviderError(response: Response, providerLabel = "OpenRouter"): Promise<ProviderError> {
   const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
   const error = body?.error;
   const text = (value: unknown) => typeof value === "string" ? value.trim() : value === undefined || value === null ? "" : JSON.stringify(value);
@@ -106,7 +112,31 @@ async function readProviderError(response: Response): Promise<ProviderError> {
     plain(limitSource) ? limitSource as string : null,
     typeof providerCode === "number" || plain(providerCode) ? providerCode : null,
     retryAfterMs(response.headers?.get("retry-after") ?? null),
+    providerLabel,
   );
+}
+
+/** Decide whether a direct Gemini failure should immediately fall back to OpenRouter and for how long to cool down. */
+function geminiFallbackCooldown(error: unknown): { cooldownMs: number; reason: string } | null {
+  if (error instanceof ProviderError) {
+    if (error.status === 401 || error.status === 402 || error.status === 403) {
+      return { cooldownMs: GEMINI_AUTH_COOLDOWN_MS, reason: `http_${error.status}` };
+    }
+    if (error.status === 429) {
+      const cooldownMs = error.retryAfterMs !== null
+        ? Math.min(GEMINI_MAX_RETRY_AFTER_COOLDOWN_MS, Math.max(GEMINI_MIN_RETRY_AFTER_COOLDOWN_MS, error.retryAfterMs))
+        : GEMINI_DEFAULT_COOLDOWN_MS;
+      return { cooldownMs, reason: "http_429" };
+    }
+    if (error.status === 408 || error.status >= 500) {
+      return { cooldownMs: GEMINI_DEFAULT_COOLDOWN_MS, reason: `http_${error.status}` };
+    }
+    return null;
+  }
+  if (error instanceof Error && error.name !== "AbortError") {
+    return { cooldownMs: GEMINI_DEFAULT_COOLDOWN_MS, reason: "network_error" };
+  }
+  return null;
 }
 
 function imageTimeoutMsFromEnv() {
@@ -273,11 +303,18 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       const { momentId, sectionId, context, prompt, packet, sentReferences, styleEntry } = assembled;
       const { style } = styleEntry;
       const unit = inputs.work.getUnit(input.verseId);
-      const directGemini = !runtime.openRouterApiKey && Boolean(runtime.geminiApiKey);
+      const directGeminiOnly = !runtime.openRouterApiKey && Boolean(runtime.geminiApiKey);
+      const geminiFirstWithFallback = Boolean(
+        runtime.openRouterApiKey &&
+        runtime.geminiApiKey &&
+        runtime.geminiMonthlyBudgetUsd &&
+        runtime.geminiMonthlyBudgetUsd > 0 &&
+        supportsDirectGeminiImageModel(modelId),
+      );
       // 7. A quote for the actual prompt and the references that will be sent.
       let catalog;
       try {
-        catalog = directGemini
+        catalog = directGeminiOnly
           ? { models: directGeminiImageModels() }
           : await fetchImageModels(runtime.openRouterApiKey);
       } catch (error) {
@@ -409,11 +446,12 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       // 12. One provider call, references inline after the prompt in packet order.
       started = now();
       const timeoutMs = imageTimeoutMs();
-      const callProvider = async (): Promise<Record<string, unknown>> => {
+      type ProviderRoute = "gemini-direct" | "openrouter";
+      const callProvider = async (route: ProviderRoute): Promise<Record<string, unknown>> => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const response = directGemini
+          const response = route === "gemini-direct"
             ? (() => {
                 const req = buildGeminiImageRequest({
                   modelId, prompt, references: sentReferences, aspectRatio: input.aspectRatio, resolution: input.resolution,
@@ -441,15 +479,15 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
                 signal: controller.signal,
               });
           const resolved = await response;
-          if (!resolved.ok) throw await readProviderError(resolved);
+          if (!resolved.ok) throw await readProviderError(resolved, route === "gemini-direct" ? "Google Gemini" : "OpenRouter");
           return (await resolved.json()) as Record<string, unknown>;
         } finally {
           clearTimeout(timer);
         }
       };
       type ImageAttempt = { data: Record<string, unknown>; imageUrl: string; providerRequestId: string | undefined; directUsageUsd?: number | null };
-      const toAttempt = (data: Record<string, unknown>): ImageAttempt | { noImage: string } => {
-        if (directGemini) {
+      const toAttempt = (data: Record<string, unknown>, route: ProviderRoute): ImageAttempt | { noImage: string } => {
+        if (route === "gemini-direct") {
           const parsed = parseGeminiImageResponse(data, modelId);
           if ("noImage" in parsed) return parsed;
           return { data, imageUrl: parsed.imageUrl, providerRequestId: parsed.providerRequestId, directUsageUsd: parsed.usageUsd };
@@ -460,19 +498,80 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         if (!imageUrl) return { noImage: extractNoImageText(message) ?? "Model returned no image output." };
         return { data, imageUrl, providerRequestId: typeof data.id === "string" ? data.id : undefined };
       };
-      let firstData: Record<string, unknown>;
+      let usedRoute: ProviderRoute = directGeminiOnly ? "gemini-direct" : "openrouter";
+      let firstData: Record<string, unknown> | undefined;
+      let geminiBudgetReserved = false;
+      const settleGeminiBudget = async (
+        outcome: "settled" | "returned",
+        opts?: { costUsd?: number; cooldownMs?: number; fallbackReason?: string },
+      ) => {
+        if (!geminiBudgetReserved || !generationId) return;
+        geminiBudgetReserved = false;
+        await convex.mutation(api.geminiBudget.settle, {
+          generationId,
+          outcome,
+          ...(opts?.costUsd !== undefined ? { costUsd: opts.costUsd } : {}),
+          ...(opts?.cooldownMs !== undefined ? { cooldownMs: opts.cooldownMs } : {}),
+          ...(opts?.fallbackReason ? { fallbackReason: opts.fallbackReason } : {}),
+          serverSecret,
+        }).catch((error) => {
+          logWarn("generic.gemini_budget_settle_failed", {
+            requestId, generationId, outcome, error: error instanceof Error ? error.message : String(error),
+          });
+        });
+      };
       try {
-        for (let attempt = 0; ; attempt++) {
+        if (geminiFirstWithFallback) {
+          const estimatedGeminiUsd = quote.providerUsd > 0 ? quote.providerUsd : estimatedCostUsd;
           try {
-            firstData = await callProvider();
-            break;
+            const budget = await convex.mutation(api.geminiBudget.reserve, {
+              generationId,
+              estimatedCostUsd: estimatedGeminiUsd,
+              monthlyBudgetUsd: runtime.geminiMonthlyBudgetUsd!,
+              serverSecret,
+            });
+            if (budget.allowed) {
+              geminiBudgetReserved = true;
+            } else {
+              logInfo("generic.gemini_skipped", { requestId, generationId, reason: budget.reason });
+            }
           } catch (error) {
-            if (!(error instanceof ProviderError)) throw error;
-            // A provider that asks for a longer wait than the request can spend is not sent the call early.
-            const retrying = error.temporary && attempt < PROVIDER_RETRIES && (error.retryAfterMs ?? 0) <= PROVIDER_RETRY_AFTER_CAP_MS;
-            logWarn("generic.provider_refused", { requestId, generationId, status: error.status, limitSource: error.limitSource, providerCode: error.providerCode, attempt: attempt + 1, retrying });
-            if (!retrying) throw error;
-            await sleep(error.retryAfterMs ?? PROVIDER_RETRY_DELAYS_MS[attempt]);
+            logWarn("generic.gemini_budget_reserve_failed", {
+              requestId, generationId, error: error instanceof Error ? error.message : String(error),
+            });
+          }
+          if (geminiBudgetReserved) {
+            try {
+              firstData = await callProvider("gemini-direct");
+              usedRoute = "gemini-direct";
+            } catch (error) {
+              const fallback = geminiFallbackCooldown(error);
+              if (fallback) {
+                await settleGeminiBudget("returned", { cooldownMs: fallback.cooldownMs, fallbackReason: fallback.reason });
+                logWarn("generic.gemini_fallback", { requestId, generationId, reason: fallback.reason, cooldownMs: fallback.cooldownMs });
+              } else {
+                const timedOut = error instanceof Error && error.name === "AbortError";
+                await settleGeminiBudget(timedOut ? "settled" : "returned");
+                throw error;
+              }
+            }
+          }
+        }
+        if (!firstData) {
+          const fallbackRoute: ProviderRoute = directGeminiOnly ? "gemini-direct" : "openrouter";
+          usedRoute = fallbackRoute;
+          for (let attempt = 0; ; attempt++) {
+            try {
+              firstData = await callProvider(fallbackRoute);
+              break;
+            } catch (error) {
+              if (!(error instanceof ProviderError)) throw error;
+              // A provider that asks for a longer wait than the request can spend is not sent the call early.
+              const retrying = error.temporary && attempt < PROVIDER_RETRIES && (error.retryAfterMs ?? 0) <= PROVIDER_RETRY_AFTER_CAP_MS;
+              logWarn("generic.provider_refused", { requestId, generationId, status: error.status, limitSource: error.limitSource, providerCode: error.providerCode, attempt: attempt + 1, retrying });
+              if (!retrying) throw error;
+              await sleep(error.retryAfterMs ?? PROVIDER_RETRY_DELAYS_MS[attempt]);
+            }
           }
         }
       } catch (error) {
@@ -485,19 +584,23 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
           // Nothing was made, so nothing is charged; the reader is told to come back rather than shown a failure. This
           // request id is spent (a retry under it replays the failure), so it is not `retryable`; a new request may succeed.
           logApiFailure({ context: requestContext, stage: "openrouter_unavailable", error, statusCode: 503, sid, generationId });
-          return fail(503, IMAGES_UNAVAILABLE, "No credits were used. Please try again later.", { retryable: false, recorded: `OpenRouter API error ${error.status}` });
+          return fail(503, IMAGES_UNAVAILABLE, "No credits were used. Please try again later.", { retryable: false, recorded: `${error.providerLabel} API error ${error.status}` });
         }
         logApiFailure({ context: requestContext, stage: "generate_image_handler", error, statusCode: 500, sid, generationId });
         // The provider's reason stays in the log: the request record and the answer carry only its status.
-        const detail = error instanceof ProviderError ? `OpenRouter API error ${error.status}` : error instanceof Error ? error.message : "Failed to generate image";
+        const detail = error instanceof ProviderError ? `${error.providerLabel} API error ${error.status}` : error instanceof Error ? error.message : "Failed to generate image";
         return fail(500, "Failed to generate image", detail);
       }
-      const first = toAttempt(firstData);
+      const first = toAttempt(firstData, usedRoute);
       if ("noImage" in first) {
+        await settleGeminiBudget("returned");
         logWarn("generic.no_image", { requestId, generationId, ...summarizeNoImageResponse(firstData) });
         return fail(500, "Model returned no image output", first.noImage);
       }
       const { data, imageUrl, providerRequestId, directUsageUsd } = first;
+      if (usedRoute === "gemini-direct") {
+        await settleGeminiBudget("settled", directUsageUsd !== null && directUsageUsd !== undefined ? { costUsd: directUsageUsd } : undefined);
+      }
       const durationMs = now() - started;
       // 13. The saved image: the work's reference text, never the reader's translation, with full provenance.
       const provenance = {
@@ -508,9 +611,9 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       const sourceTranslationId = workId === "bible-web" ? BIBLE_REFERENCE_TRANSLATION : workId;
       // The small copy is saved with the picture. Making it can fail; the picture is then saved alone and readers use
       // the full picture.
-      const openRouterUsageUsd = directGemini ? (directUsageUsd ?? null) : extractOpenRouterUsageUsd(data);
+      const openRouterUsageUsd = usedRoute === "gemini-direct" ? (directUsageUsd ?? null) : extractOpenRouterUsageUsd(data);
       // A reported cost of zero is known usage, not missing data: it settles at the one-credit minimum.
-      const reportedZero = directGemini ? directUsageUsd === 0 : reportsZeroUsageUsd(data);
+      const reportedZero = usedRoute === "gemini-direct" ? directUsageUsd === 0 : reportsZeroUsageUsd(data);
       const usedActual = openRouterUsageUsd !== null || reportedZero;
       let actualCredits = estimatedCreditsCost;
       let actualCostUsd = estimatedCostUsd;
@@ -600,6 +703,7 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       const costEvent = {
         sid, requestId, generationId, modelId, verseId: unit.id, translationId: input.translationId, styleProfileId: style.id, reference: input.reference,
         aspectRatio: input.aspectRatio, resolution: input.resolution, ...billing, estimatedCreditsCost, estimatedCostUsd, reservationCreditsCost, reservationCostUsd,
+        providerRoute: usedRoute,
         ...(openRouterUsageUsd !== null ? { openRouterUsageUsd } : {}),
       };
       try {
@@ -612,7 +716,7 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         });
       }
       await update("succeeded", { providerRequestId, ...billing }).catch(() => {});
-      logInfo("generic.generated", { requestId, generationId, sid: redactSid(sid), workId, momentId, styleId: style.id, references: sentReferences.length, promptChars: prompt.length, credits: chargedCredits, durationMs });
+      logInfo("generic.generated", { requestId, generationId, sid: redactSid(sid), workId, momentId, styleId: style.id, references: sentReferences.length, promptChars: prompt.length, credits: chargedCredits, durationMs, providerRoute: usedRoute });
       return respond(200, {
         requestId, engine: "generic", imageUrl, ...(savedImageId ? { savedImageId } : {}), model: modelId, provider: getProviderName(modelId), providerRequestId, generationId,
         prompt, promptVersion: LEAN_PROMPT_VERSION, reference: context.moment.reference, translationId: sourceTranslationId, requestTranslationId: input.translationId, verseText: context.moment.text,

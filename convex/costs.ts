@@ -20,6 +20,7 @@ const imageCostEventArgs = {
   usedFallbackEstimate: v.boolean(), estimatedCreditsCost: v.number(), estimatedCostUsd: v.number(),
   reservationCreditsCost: v.number(), reservationCostUsd: v.number(), actualCreditsCost: v.number(), actualCostUsd: v.number(),
   openRouterUsageUsd: v.optional(v.number()), durationMs: v.optional(v.number()),
+  providerRoute: v.optional(v.union(v.literal("gemini-direct"), v.literal("openrouter"))),
 } as const;
 
 const imageCostEventPayloadValidator = v.object(imageCostEventArgs);

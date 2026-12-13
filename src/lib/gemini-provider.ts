@@ -21,12 +21,7 @@ export const DIRECT_GEMINI_CHAT_MODELS: readonly ChatModel[] = [
   { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash", provider: "Google", contextLength: 1_048_576, pricing: { prompt: "0.0000005", completion: "0.000003" }, isFree: false },
 ];
 
-/**
- * Returns a direct Google Gemini API key only when OpenRouter is not configured.
- * Supports either `GEMINI_API_KEY` or `GEMINI_API_KEY_FILE` (for keeping the Ultra key outside `.env.local`).
- */
-export function getDirectGeminiApiKey(env: Record<string, string | undefined> = process.env): string | null {
-  if (env.OPENROUTER_API_KEY?.trim()) return null;
+function readGeminiApiKey(env: Record<string, string | undefined>): string | null {
   const direct = env.GEMINI_API_KEY?.trim();
   if (direct) return direct;
   const keyFile = env.GEMINI_API_KEY_FILE?.trim();
@@ -37,6 +32,35 @@ export function getDirectGeminiApiKey(env: Record<string, string | undefined> = 
   } catch {
     return null;
   }
+}
+
+/**
+ * Returns a direct Google Gemini API key only when OpenRouter is not configured (used by chat routes).
+ * Supports either `GEMINI_API_KEY` or `GEMINI_API_KEY_FILE` (for keeping the Ultra key outside `.env.local`).
+ */
+export function getDirectGeminiApiKey(env: Record<string, string | undefined> = process.env): string | null {
+  if (env.OPENROUTER_API_KEY?.trim()) return null;
+  return readGeminiApiKey(env);
+}
+
+/**
+ * Returns a direct Google Gemini API key for image routing, even when OpenRouter is also configured
+ * (so images can prefer Gemini up to a monthly budget and fall back to OpenRouter).
+ */
+export function getGeminiImageApiKey(env: Record<string, string | undefined> = process.env): string | null {
+  return readGeminiApiKey(env);
+}
+
+/** Monthly USD cap for direct Google Gemini image generation when OpenRouter fallback is available. */
+export function getGeminiMonthlyBudgetUsd(env: Record<string, string | undefined> = process.env): number | null {
+  const raw = env.GEMINI_MONTHLY_BUDGET_USD?.trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function supportsDirectGeminiImageModel(modelId: string): boolean {
+  return Boolean(googleImagePricing(modelId));
 }
 
 export function resolveDirectGeminiChatModel(requestedModel?: string | null): ChatModel {

@@ -334,6 +334,25 @@ export default defineSchema({
     costUsd: v.optional(v.number()), createdAt: v.number(),
   })
     .index("by_generationId", ["generationId"]).index("by_createdAt", ["createdAt"]),
+  // Direct Google Gemini monthly image budget & cooldown state (convex/geminiBudget.ts).
+  directGeminiBudget: defineTable({
+    period: v.string(), // "YYYY-MM", UTC
+    spentUsd: v.number(),
+    images: v.number(),
+    cooldownUntil: v.optional(v.number()),
+    lastFallbackReason: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_period", ["period"]),
+  directGeminiReservations: defineTable({
+    generationId: v.string(),
+    month: v.string(),
+    reservedUsd: v.number(),
+    status: v.union(v.literal("reserved"), v.literal("settled"), v.literal("returned")),
+    costUsd: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_generationId", ["generationId"])
+    .index("by_createdAt", ["createdAt"]),
   // Stored answers to Ask's suggested questions (#505; convex/storedAnswers.ts). The key hashes the model, the system
   // prompt and the question; reference is "John 1:5".
   storedAnswers: defineTable({

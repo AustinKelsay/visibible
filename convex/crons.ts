@@ -14,6 +14,8 @@ crons.interval("cleanup admin login attempts", { hours: 1 }, internal.cleanup.cl
 
 crons.interval("cleanup free answers", { hours: 1 }, internal.freeAnswers.cleanup, {});
 
+crons.interval("cleanup direct gemini reservations", { hours: 1 }, internal.geminiBudget.cleanup, {});
+
 // Drop stored answers past their age (#505), up to 500 an hour.
 crons.interval("cleanup stored answers", { hours: 1 }, internal.storedAnswers.cleanup, {});
 

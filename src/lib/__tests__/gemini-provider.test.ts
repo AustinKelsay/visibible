@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildGeminiImageRequest, DEFAULT_GEMINI_CHAT_MODEL, DIRECT_GEMINI_CHAT_MODELS, directGeminiChatPricing,
-  directGeminiImageModels, getDirectGeminiApiKey, parseGeminiImageResponse, resolveDirectGeminiChatModel,
+  directGeminiImageModels, getDirectGeminiApiKey, getGeminiImageApiKey, getGeminiMonthlyBudgetUsd,
+  parseGeminiImageResponse, resolveDirectGeminiChatModel, supportsDirectGeminiImageModel,
 } from "@/lib/gemini-provider";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/image-models";
 
@@ -18,9 +19,27 @@ describe("direct Google Gemini provider helpers", () => {
       expect(getDirectGeminiApiKey({ GEMINI_API_KEY: "g-key" })).toBe("g-key");
       expect(getDirectGeminiApiKey({ GEMINI_API_KEY_FILE: keyFile })).toBe("test-ultra-key");
       expect(getDirectGeminiApiKey({ GEMINI_API_KEY_FILE: path.join(dir, "missing") })).toBeNull();
+
+      // Image routing key stays available alongside OpenRouter for Gemini-first -> OpenRouter fallback.
+      expect(getGeminiImageApiKey({ OPENROUTER_API_KEY: "or-key", GEMINI_API_KEY: "g-key" })).toBe("g-key");
+      expect(getGeminiImageApiKey({ OPENROUTER_API_KEY: "or-key", GEMINI_API_KEY_FILE: keyFile })).toBe("test-ultra-key");
+      expect(getGeminiImageApiKey({ OPENROUTER_API_KEY: "or-key" })).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("parses monthly Gemini image budget and checks supported image models", () => {
+    expect(getGeminiMonthlyBudgetUsd({})).toBeNull();
+    expect(getGeminiMonthlyBudgetUsd({ GEMINI_MONTHLY_BUDGET_USD: "" })).toBeNull();
+    expect(getGeminiMonthlyBudgetUsd({ GEMINI_MONTHLY_BUDGET_USD: "0" })).toBeNull();
+    expect(getGeminiMonthlyBudgetUsd({ GEMINI_MONTHLY_BUDGET_USD: "-10" })).toBeNull();
+    expect(getGeminiMonthlyBudgetUsd({ GEMINI_MONTHLY_BUDGET_USD: "abc" })).toBeNull();
+    expect(getGeminiMonthlyBudgetUsd({ GEMINI_MONTHLY_BUDGET_USD: "90" })).toBe(90);
+    expect(getGeminiMonthlyBudgetUsd({ GEMINI_MONTHLY_BUDGET_USD: " 36.5 " })).toBe(36.5);
+
+    expect(supportsDirectGeminiImageModel(DEFAULT_IMAGE_MODEL)).toBe(true);
+    expect(supportsDirectGeminiImageModel("openai/gpt-image-1")).toBe(false);
   });
 
   it("exposes Nano Banana 2.1 with Google pricing and valid credit quotes", () => {
