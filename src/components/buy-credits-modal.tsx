@@ -1,5 +1,6 @@
 "use client";
-
+import { CREDIT_BUNDLES, DEFAULT_BUNDLE, type CreditBundle } from "@/lib/credit-bundles";
+import { CSRF_HEADER_NAME, readCsrfToken } from "@/lib/csrf-constants";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { X, Loader2, Check, Copy, Zap, ChevronDown, Shield, Sparkles, BookOpen, ArrowRight, Users, Info } from "lucide-react";
 import Image from "next/image";
@@ -11,109 +12,57 @@ import { useAdvancedSettings } from "@/lib/advanced-settings";
 import { DEFAULT_IMAGE_MODEL, getEstimatedCreditsCostForResolution, supportsResolution, type ImageModel } from "@/lib/image-models";
 import { IMAGE_ENVELOPE_CREDITS } from "@/lib/engine/quote";
 import {
-  trackCreditsModalOpened,
-  trackCreditsModalClosed,
-  trackInvoiceCreated,
-  trackInvoiceCopied,
-  trackInvoiceCancelled,
-  trackPaymentCompleted,
-  trackPaymentExpired,
+  trackCreditsModalOpened, trackCreditsModalClosed, trackInvoiceCreated, trackInvoiceCopied, trackInvoiceCancelled,
+  trackPaymentCompleted, trackPaymentExpired,
 } from "@/lib/analytics";
-import {
-  resolveCreditsModalClosedStep,
-  resolveCreditsModalOpenedStep,
-} from "@/lib/analytics-event-utils";
+import { resolveCreditsModalClosedStep, resolveCreditsModalOpenedStep } from "@/lib/analytics-event-utils";
 
 function CashAppLogo({ className }: { className?: string }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 30.647 30.647"
-      className={className}
-      aria-label="Cash App"
-    >
-      <path
-        fill="#00D54B"
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30.647 30.647" className={className} aria-label="Cash App" >
+      <path fill="#00D54B"
         d="M19.954 0c3.091 0 4.612 0 6.282.525a6.503 6.503 0 013.9 3.9c.525 1.656.525 3.191.525 6.268v9.261c0 3.074 0 4.609-.525 6.268a6.503 6.503 0 01-3.9 3.9c-1.656.525-3.191.525-6.268.525H10.665c-3.074 0-4.609 0-6.268-.525a6.503 6.503 0 01-3.9-3.9C0 24.566 0 23.045 0 19.954v-9.275C0 7.605 0 6.07.525 4.41a6.502 6.502 0 013.9-3.9C6.066 0 7.605 0 10.679 0z"
-        fillRule="evenodd"
-        clipRule="evenodd"
-      />
-      <path
-        fill="#fff"
+        fillRule="evenodd" clipRule="evenodd" />
+      <path fill="#fff"
         d="M16.096 10.044a6.382 6.382 0 014.113 1.51.628.628 0 00.862-.017l1.184-1.188a.606.606 0 00-.032-.89 9.388 9.388 0 00-3.166-1.773l.355-1.748a.617.617 0 00-.607-.741h-2.28a.62.62 0 00-.606.486l-.318 1.566c-3.035.149-5.609 1.652-5.609 4.733 0 2.663 2.127 3.808 4.375 4.61 2.127.79 3.255 1.084 3.255 2.198s-1.124 1.815-2.78 1.815a6.119 6.119 0 01-4.322-1.691.617.617 0 00-.865 0l-1.27 1.24a.613.613 0 000 .883 8.406 8.406 0 003.67 2.01l-.355 1.62a.631.631 0 00.603.759h2.287a.62.62 0 00.61-.49l.33-1.535c3.637-.223 5.86-2.18 5.86-5.045 0-2.638-2.216-3.751-4.907-4.659-1.539-.578-2.868-.957-2.868-2.099s1.241-1.553 2.482-1.553z"
       />
-    </svg>
-  );
+    </svg>);
 }
 
 function BitcoinLogo({ className }: { className?: string }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 32 32"
-      className={className}
-      aria-label="Bitcoin"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" className={className} aria-label="Bitcoin" >
       <circle cx="16" cy="16" r="16" fill="#F7931A" />
-      <path
-        fill="#fff"
+      <path fill="#fff"
         d="M22.5 14.1c.3-2-1.2-3.1-3.3-3.8l.7-2.7-1.6-.4-.7 2.6c-.4-.1-.8-.2-1.3-.3l.7-2.7-1.6-.4-.7 2.7c-.3-.1-.7-.2-1-.2v0l-2.3-.6-.4 1.7s1.2.3 1.2.3c.7.2.8.6.8 1l-.8 3.1c0 0 .1 0 .2.1-.1 0-.1 0-.2 0l-1.1 4.4c-.1.2-.3.5-.7.4 0 0-1.2-.3-1.2-.3l-.8 1.8 2.1.5c.4.1.8.2 1.2.3l-.7 2.8 1.6.4.7-2.7c.4.1.9.2 1.3.3l-.7 2.7 1.6.4.7-2.8c2.9.5 5.1.3 6-2.3.7-2.1 0-3.3-1.5-4.1 1.1-.2 1.9-1 2.1-2.5zm-3.8 5.3c-.5 2.1-4 1-5.1.7l.9-3.7c1.1.3 4.7.8 4.2 3zm.5-5.4c-.5 1.9-3.4.9-4.3.7l.8-3.3c1 .2 4 .7 3.5 2.6z"
       />
-    </svg>
-  );
+    </svg>);
 }
 
 function LightningLogo({ className }: { className?: string }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 32 32"
-      className={className}
-      aria-label="Lightning"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" className={className} aria-label="Lightning" >
       <circle cx="16" cy="16" r="16" fill="#2563eb" />
-      <path
-        fill="#fff"
-        d="M17.5 6L10 17h5.5l-1 9L22 15h-5.5l1-9z"
-      />
-    </svg>
-  );
+      <path fill="#fff" d="M17.5 6L10 17h5.5l-1 9L22 15h-5.5l1-9z" />
+    </svg>);
 }
 
-interface Invoice {
-  invoiceId: string;
-  bolt11: string;
-  amountUsd: number;
-  amountSats: number;
-  expiresAt: number;
-  credits: number;
-}
-
+interface Invoice { invoiceId: string; bolt11: string; amountUsd: number; amountSats: number; expiresAt: number; credits: number; }
 type ModalState = "welcome" | "selection" | "loading" | "invoice" | "success" | "error";
-
-const CREDIT_BUNDLES = [
-  { amountUsd: 1, credits: 100 },
-  { amountUsd: 3, credits: 300 },
-] as const;
-
-type CreditBundle = (typeof CREDIT_BUNDLES)[number];
-
 export function BuyCreditsModal() {
   const { isBuyModalOpen, welcomeRequested, closeBuyModal, credits, tier } = useSession();
   const [state, setState] = useState<ModalState>("selection");
-  const [invoice, setInvoice] = useState<Invoice | null>(null);
-  const [invoiceCreatedAt, setInvoiceCreatedAt] = useState<number>(0);
+  const [invoice, setInvoice] = useState<(Invoice & { createdAt: number }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [qr, setQr] = useState<{ bolt11: string; url: string } | null>(null);
+  const qrDataUrl = qr && qr.bolt11 === invoice?.bolt11 ? qr.url : null;
   const [timeLeftMs, setTimeLeftMs] = useState(0);
+  const [settling, setSettling] = useState(false);
   const prevModalOpenRef = useRef(false);
   const hasSeenWelcomeRef = useRef(false);
-  const hasTrackedExpiredRef = useRef(false);
-  const expirationCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const modalOpenedAtRef = useRef<number | null>(null);
   const purchaseIntentRef = useRef<{ amountUsd: number; id: string } | null>(null);
-
   // The dialog opens over the reader and any layer: it takes focus, and gives it back where it was when it closes.
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -131,7 +80,6 @@ export function BuyCreditsModal() {
       if (target) queueMicrotask(() => target.isConnected && target.focus());
     };
   }, [isBuyModalOpen]);
-
   // A step change can remove the focused control (Buy turns into the loading step, an error replaces it):
   // focus goes back inside, so Tab and Escape stay with the dialog and not the layer under it.
   useEffect(() => {
@@ -142,15 +90,13 @@ export function BuyCreditsModal() {
       (tabbableIn(dialog)[0] ?? dialog).focus();
     });
   }, [isBuyModalOpen, state]);
-
   const [showAdminInput, setShowAdminInput] = useState(false);
   // Owner sign-in stays out of the purchase flow unless the page URL asks for it.
   const showAdminEntry = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("admin");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminError, setAdminError] = useState<string | null>(null);
   const [adminSubmitting, setAdminSubmitting] = useState(false);
-  const [selectedBundle, setSelectedBundle] = useState<CreditBundle>(CREDIT_BUNDLES[1]);
-
+  const [selectedBundle, setSelectedBundle] = useState<CreditBundle>(DEFAULT_BUNDLE);
   // What a pack buys: the estimated catalog cost of one image with the model generation runs
   // (the engine always uses DEFAULT_IMAGE_MODEL) at the reader's resolution. Left out when that
   // model cannot make the resolution or pricing is unavailable. The result is tied to the
@@ -161,9 +107,7 @@ export function BuyCreditsModal() {
   useEffect(() => {
     if (!isBuyModalOpen || state !== "selection" || !estimateSupported) return;
     let cancelled = false;
-    fetch("/api/image-models", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data: { models?: ImageModel[] }) => {
+    fetch("/api/image-models", { cache: "no-store" }).then((res) => res.json()).then((data: { models?: ImageModel[] }) => {
         if (cancelled) return;
         const model = data.models?.find((m) => m.id === DEFAULT_IMAGE_MODEL);
         const cost = model ? getEstimatedCreditsCostForResolution(model, imageResolution) : null;
@@ -181,29 +125,20 @@ export function BuyCreditsModal() {
     };
   }, [isBuyModalOpen, state, imageResolution, estimateSupported]);
   const imageCost = estimateSupported && estimate?.resolution === imageResolution ? estimate.cost : null;
-
-  /**
-   * Creates a new Lightning invoice for purchasing credits.
-   * Memoized with useCallback to ensure stable reference for useEffect dependencies.
-   */
+  // Creates a new Lightning invoice for purchasing credits. Memoized with useCallback to ensure stable reference for useEffect
+  // dependencies.
   const createInvoice = useCallback(async (bundle: CreditBundle = selectedBundle) => {
     setState("loading");
     setError(null);
-    hasTrackedExpiredRef.current = false; // Reset expiry tracking for new invoice
-
     // One intent id per purchase, reused until the server settles its outcome, so a retry
     // after a lost connection gets the invoice the first attempt saved.
     const intent = purchaseIntentRef.current?.amountUsd === bundle.amountUsd
       ? purchaseIntentRef.current
       : { amountUsd: bundle.amountUsd, id: crypto.randomUUID() };
     purchaseIntentRef.current = intent;
-
     try {
       const response = await fetch("/api/invoice", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amountUsd: bundle.amountUsd, intentId: intent.id }),
       });
       if (!response.ok) {
@@ -213,43 +148,30 @@ export function BuyCreditsModal() {
         if (data.code === "invoice_unresolved" || data.code === "invoice_intent_conflict") purchaseIntentRef.current = null;
         throw new Error(data.error || "Failed to create invoice");
       }
-
       const data: Invoice = await response.json();
       purchaseIntentRef.current = null;
-      setInvoice(data);
-      setInvoiceCreatedAt(Date.now());
+      setSettling(false);
+      setInvoice({ ...data, createdAt: Date.now() });
       setState("invoice");
-      // Track invoice created
-      trackInvoiceCreated({
-        amountUsd: data.amountUsd,
-        tier,
-        hasCredits: credits > 0,
-      });
+      trackInvoiceCreated({ amountUsd: data.amountUsd, tier, hasCredits: credits > 0 });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create invoice");
       setState("error");
     }
   }, [selectedBundle, tier, credits]);
-
   const trackModalClosed = useCallback((modalState: ModalState) => {
     const openedAt = modalOpenedAtRef.current ?? Date.now();
     const now = Date.now();
     trackCreditsModalClosed({
       step: resolveCreditsModalClosedStep({
-        state: modalState,
-        hasActiveInvoice: Boolean(invoice),
-        hasShownWelcomeInSession: hasSeenWelcomeRef.current,
+        state: modalState, hasActiveInvoice: Boolean(invoice), hasShownWelcomeInSession: hasSeenWelcomeRef.current,
       }),
-      state: modalState,
-      hadInvoice: Boolean(invoice),
+      state: modalState, hadInvoice: Boolean(invoice),
       timeOpenSeconds: Math.max(0, Math.floor((now - openedAt) / 1000)),
-      tier,
-      hasCredits: credits > 0,
+      tier, hasCredits: credits > 0,
     });
     modalOpenedAtRef.current = null;
   }, [invoice, tier, credits]);
-
-  // When modal opens, check if we have a valid unexpired invoice
   useEffect(() => {
     if (!isBuyModalOpen) {
       prevModalOpenRef.current = false;
@@ -257,30 +179,22 @@ export function BuyCreditsModal() {
       modalOpenedAtRef.current = null;
       return;
     }
-
     // Only run initialization logic when modal transitions from closed to open
     const modalJustOpened = !prevModalOpenRef.current;
     prevModalOpenRef.current = true;
-
     if (!modalJustOpened) return;
     modalOpenedAtRef.current = Date.now();
-
-    // The welcome shows only when it was asked for (Advanced); otherwise resume a valid invoice or start at the packs.
-    const hasActiveInvoice = Boolean(invoice && invoice.expiresAt > Date.now());
+    // The welcome shows only when it was asked for (Advanced); otherwise resume an active or settling invoice or start at the packs.
+    const hasActiveInvoice = Boolean(state === "invoice" && invoice);
     const step = resolveCreditsModalOpenedStep({ hasActiveInvoice, welcomeRequested });
     setState(step);
     if (step === "welcome") hasSeenWelcomeRef.current = true;
     if (!hasActiveInvoice) {
       setInvoice(null);
-      setQrDataUrl("");
+      setSettling(false);
     }
-    trackCreditsModalOpened({
-      step,
-      tier,
-      hasCredits: credits > 0,
-    });
-  }, [isBuyModalOpen, welcomeRequested, invoice, tier, credits]);
-
+    trackCreditsModalOpened({ step, tier, hasCredits: credits > 0 });
+  }, [isBuyModalOpen, welcomeRequested, invoice, state, tier, credits]);
   // Reset state when modal closes (preserve invoice for persistence). Adjusted during render, guarded so it settles.
   if (!isBuyModalOpen && (copied || showAdminInput || adminPassword !== "" || adminError !== null)) {
     setCopied(false);
@@ -288,39 +202,24 @@ export function BuyCreditsModal() {
     setAdminPassword("");
     setAdminError(null);
   }
-
   const handleAdminLogin = async () => {
     if (!adminPassword.trim()) {
       setAdminError("Please enter a password");
       return;
     }
-
     setAdminSubmitting(true);
     setAdminError(null);
-
-    // Read CSRF token from cookie
-    const csrfToken = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("visibible_csrf="))
-      ?.split("=")[1];
-
     try {
       const response = await fetch("/api/admin-login", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-csrf-token": csrfToken || "",
-        },
+        headers: { "Content-Type": "application/json", [CSRF_HEADER_NAME]: readCsrfToken() ?? "" },
         body: JSON.stringify({ password: adminPassword }),
       });
-
       if (!response.ok) {
         const data = await response.json();
         setAdminError(data.error || "Invalid password");
         return;
       }
-
-      // Tier updates arrive through the authenticated wallet subscription.
       trackModalClosed(state);
       closeBuyModal();
     } catch {
@@ -329,180 +228,107 @@ export function BuyCreditsModal() {
       setAdminSubmitting(false);
     }
   };
-
   const handleAdminKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !adminSubmitting) {
-      handleAdminLogin();
-    }
+    if (e.key === "Enter" && !adminSubmitting) handleAdminLogin();
   };
-
-  // Generate QR code when invoice is created
   useEffect(() => {
-    if (invoice?.bolt11) {
-      // Use uppercase for better QR code scanning (alphanumeric mode)
-      QRCode.toDataURL(invoice.bolt11.toUpperCase(), {
-        width: 256,
-        margin: 2,
-        color: {
-          dark: "#000000",
-          light: "#ffffff",
-        },
-      })
-        .then(setQrDataUrl)
-        .catch((err) => console.error("QR generation failed:", err));
-    }
+    const bolt11 = invoice?.bolt11;
+    if (!bolt11) return;
+    let active = true;
+    QRCode.toDataURL(bolt11.toUpperCase(), { width: 256, margin: 2, color: { dark: "#000000", light: "#ffffff" } })
+      .then(url => { if (active) setQr({ bolt11, url }); }).catch(err => console.error("QR generation failed:", err));
+    return () => { active = false; };
   }, [invoice?.bolt11]);
-
-  // Poll for payment status
   useEffect(() => {
     if (state !== "invoice" || !invoice) return;
-
-    const pollInterval = setInterval(async () => {
-      try {
-        const response = await fetch(`/api/invoice/${invoice.invoiceId}`);
-        if (!response.ok) return;
-
-        const data = await response.json();
-        if (data.status === "paid") {
-          // Clear both timers immediately to prevent expiration from overwriting success
-          clearInterval(pollInterval);
-          if (expirationCheckRef.current) clearInterval(expirationCheckRef.current);
-          setState("success");
-          // Track payment completed
-          if (invoice) {
-            trackPaymentCompleted({
-              amountUsd: invoice.amountUsd,
-              credits: invoice.credits,
-              tier,
-              hasCredits: true, // They just paid, so they have credits now
-            });
-          }
-          // The wallet subscription receives the committed credit purchase.
-        } else if (data.status === "expired" || data.status === "failed") {
-          setError("Invoice expired. Please try again.");
-          setState("error");
-          // Track payment expired (only once per invoice)
-          if (invoice && !hasTrackedExpiredRef.current) {
-            hasTrackedExpiredRef.current = true;
-            trackPaymentExpired({
-              invoiceAgeSeconds: Math.floor((Date.now() - invoiceCreatedAt) / 1000),
-              tier,
-              hasCredits: credits > 0,
-            });
-          }
-          clearInterval(pollInterval);
-        }
-      } catch {
-        // Ignore polling errors
-      }
-    }, 3000);
-
-    setTimeLeftMs(Math.max(0, invoice.expiresAt - Date.now()));
-
-    // Check expiration + update countdown
-    expirationCheckRef.current = setInterval(() => {
-      if (!invoice) return;
-      const remaining = invoice.expiresAt - Date.now();
-      setTimeLeftMs(Math.max(0, remaining));
-      if (remaining <= 0) {
+    const controller = new AbortController();
+    let checking = false;
+    let expiredCheckTriggered = false;
+    const finish = (paid: boolean) => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      setSettling(false);
+      if (paid) {
+        setState("success");
+        trackPaymentCompleted({ amountUsd: invoice.amountUsd, credits: invoice.credits, tier, hasCredits: true });
+      } else {
         setError("Invoice expired. Please try again.");
         setState("error");
-        // Track payment expired (only once per invoice)
-        if (!hasTrackedExpiredRef.current) {
-          hasTrackedExpiredRef.current = true;
-          trackPaymentExpired({
-            invoiceAgeSeconds: Math.floor((Date.now() - invoiceCreatedAt) / 1000),
-            tier,
-            hasCredits: credits > 0,
-          });
-        }
-        clearInterval(pollInterval);
-        clearInterval(expirationCheckRef.current!);
+        trackPaymentExpired({ invoiceAgeSeconds: Math.floor((Date.now() - invoice.createdAt) / 1000), tier, hasCredits: credits > 0 });
       }
-    }, 1000);
-
-    return () => {
-      clearInterval(pollInterval);
-      clearInterval(expirationCheckRef.current!);
     };
-  }, [state, invoice, invoiceCreatedAt, tier, credits]);
-
+    const checkStatus = async () => {
+      if (checking || controller.signal.aborted) return;
+      checking = true;
+      try {
+        const response = await fetch(`/api/invoice/${invoice.invoiceId}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const { status, settling: isSettling } = await response.json();
+        if (controller.signal.aborted) return;
+        if (status === "paid") finish(true);
+        else if (status === "expired" || status === "failed") finish(false);
+        else setSettling(Boolean(isSettling));
+      } catch {
+        // Keep waiting through a temporary connection failure.
+      } finally {
+        checking = false;
+      }
+    };
+    const poll = setInterval(() => { void checkStatus(); }, 3000);
+    const tick = () => {
+      const remaining = Math.max(0, invoice.expiresAt - Date.now());
+      setTimeLeftMs(remaining);
+      if (!remaining && !expiredCheckTriggered) {
+        expiredCheckTriggered = true;
+        void checkStatus();
+      }
+    };
+    tick();
+    const clock = setInterval(tick, 1000);
+    return () => {
+      controller.abort();
+      clearInterval(poll);
+      clearInterval(clock);
+    };
+  }, [state, invoice, tier, credits]);
   const copyBolt11 = useCallback(async () => {
     if (!invoice) return;
     try {
       await navigator.clipboard.writeText(invoice.bolt11);
       setCopied(true);
-      trackInvoiceCopied({
-        amountUsd: invoice.amountUsd,
-        credits: invoice.credits,
-        tier,
-        hasCredits: credits > 0,
-      });
+      trackInvoiceCopied({ amountUsd: invoice.amountUsd, credits: invoice.credits, tier, hasCredits: credits > 0 });
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Ignore clipboard errors
     }
   }, [invoice, tier, credits]);
-
   const handleClose = () => {
-    const currentState = state;
-    if (currentState === "loading") {
-      // Don't allow closing while loading
-      return;
-    }
-
-    trackModalClosed(currentState);
-
-    if (currentState === "success") {
-      // Reset state fully on success close
+    if (state === "loading") return;
+    trackModalClosed(state);
+    if (state === "success") {
       setState("selection");
       setInvoice(null);
-      setQrDataUrl("");
-      closeBuyModal();
-    } else {
-      // Allow closing but preserve invoice state for later
-      closeBuyModal();
     }
+    closeBuyModal();
   };
-
   const handleWelcomeNext = () => {
     setState("selection");
   };
-
   const handleBrowseFree = () => {
     trackModalClosed("welcome");
     closeBuyModal();
   };
-
   const handleCancelInvoice = () => {
-    trackInvoiceCancelled({
-      invoiceAgeSeconds: Math.floor((Date.now() - invoiceCreatedAt) / 1000),
-      tier,
-      hasCredits: credits > 0,
-    });
+    if (!invoice) return;
+    trackInvoiceCancelled({ invoiceAgeSeconds: Math.floor((Date.now() - invoice.createdAt) / 1000), tier, hasCredits: credits > 0 });
+    setSettling(false);
     setState("selection");
     setInvoice(null);
-    setQrDataUrl("");
   };
-
   if (!isBuyModalOpen) return null;
-
   return (
-    // Dark like the reader it opens over, whatever the system setting is.
     <div className="reader-appearance fixed inset-0 z-[70] flex items-end md:items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={handleClose}
-      />
-
-      {/* Modal */}
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Credits"
-        tabIndex={-1}
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Credits" tabIndex={-1}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             // Handled here, so a layer under the dialog (its own Escape handler checks this) stays open.
@@ -513,35 +339,25 @@ export function BuyCreditsModal() {
           if (dialogRef.current) trapTab(event, dialogRef.current);
         }}
         className="relative w-full md:max-w-md max-h-[calc(100svh-env(safe-area-inset-top))] overflow-y-auto bg-[var(--background)] border border-[var(--divider)] shadow-2xl rounded-t-[var(--radius-2xl)] md:rounded-[var(--radius-2xl)] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom md:slide-in-from-bottom-0 md:fade-in duration-[var(--motion-base)]">
-        {/* Close button */}
-        <button
-          onClick={handleClose}
+        <button onClick={handleClose}
           className="absolute top-4 right-4 p-2 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
-          aria-label="Close"
-          title="Close"
-        >
+          aria-label="Close" title="Close">
           <X size={20} strokeWidth={2} />
         </button>
-
-        {/* Stepper indicator */}
         {(state === "welcome" || state === "selection") && (
           <div className="flex items-center justify-center gap-2 mb-6">
             <div className={`h-1.5 rounded-full transition-all ${state === "welcome" ? "w-8 bg-[var(--accent)]" : "w-1.5 bg-[var(--divider)]"}`} />
             <div className={`h-1.5 rounded-full transition-all ${state === "selection" ? "w-8 bg-[var(--accent)]" : "w-1.5 bg-[var(--divider)]"}`} />
           </div>
         )}
-
         {(state === "welcome" || state === "selection") && (
           <p className="mb-5 rounded-[var(--radius-md)] bg-[var(--surface)] p-3 text-sm">
             Had credits before the security reset? Existing balances were preserved.
             {" "}<Link href="/recover" onClick={handleClose} className="underline">Recover your previous balance</Link> before buying more.
           </p>
         )}
-
-        {/* Welcome Page */}
         {state === "welcome" && (
           <div className="space-y-6">
-            {/* Header */}
             <div className="text-center">
               <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-[var(--accent)]/20 to-[var(--accent)]/10 rounded-full mb-4">
                 <Sparkles size={32} className="text-[var(--accent)]" />
@@ -553,8 +369,6 @@ export function BuyCreditsModal() {
                 Bringing the Bible to life in real time
               </p>
             </div>
-
-            {/* Product description */}
             <div className="space-y-4">
               <div className="flex items-start gap-3 p-4 bg-[var(--surface)] rounded-[var(--radius-md)]">
                 <BookOpen size={20} className="text-[var(--accent)] flex-shrink-0 mt-0.5" />
@@ -567,7 +381,6 @@ export function BuyCreditsModal() {
                   </p>
                 </div>
               </div>
-
               <div className="flex items-start gap-3 p-4 bg-[var(--surface)] rounded-[var(--radius-md)]">
                 <Users size={20} className="text-[var(--accent)] flex-shrink-0 mt-0.5" />
                 <div>
@@ -579,7 +392,6 @@ export function BuyCreditsModal() {
                   </p>
                 </div>
               </div>
-
               <div className="flex items-start gap-3 p-4 bg-[var(--surface)] rounded-[var(--radius-md)]">
                 <Zap size={20} className="text-[var(--accent)] flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
@@ -592,18 +404,14 @@ export function BuyCreditsModal() {
                 </div>
               </div>
             </div>
-
-            {/* CTA Buttons */}
             <div className="space-y-3 pt-2">
-              <button
-                onClick={handleWelcomeNext}
+              <button onClick={handleWelcomeNext}
                 className="w-full py-3 bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-full)] font-medium hover:bg-[var(--accent-hover)] transition-colors flex items-center justify-center gap-2"
               >
                 <span>Get Credits to Generate</span>
                 <ArrowRight size={18} />
               </button>
-              <button
-                onClick={handleBrowseFree}
+              <button onClick={handleBrowseFree}
                 className="w-full py-3 bg-[var(--surface)] text-[var(--foreground)] rounded-[var(--radius-full)] font-medium hover:bg-[var(--divider)] transition-colors"
               >
                 Browse for Free
@@ -611,11 +419,8 @@ export function BuyCreditsModal() {
             </div>
           </div>
         )}
-
-        {/* Get Credits page */}
         {state === "selection" && (
           <>
-            {/* Header */}
             <div className="text-center mb-6">
               <div className="inline-flex items-center justify-center w-12 h-12 bg-[var(--accent)]/10 rounded-full mb-3">
                 <Zap size={24} className="text-[var(--accent)]" />
@@ -624,7 +429,6 @@ export function BuyCreditsModal() {
                 Get Credits
               </h2>
             </div>
-
             <div className="mb-5 rounded-[var(--radius-md)] bg-[var(--surface)] px-4 py-3 text-sm">
               <p className="text-[var(--foreground)] font-medium mb-1.5">Early Access</p>
               <ul className="space-y-1 text-[var(--foreground)]/75">
@@ -632,10 +436,7 @@ export function BuyCreditsModal() {
                 <li>Credit purchases are non-refundable during alpha</li>
               </ul>
             </div>
-
-            {/* Content */}
             <div className="space-y-4">
-              {/* Current credits display */}
               {credits > 0 && (
                 <div className="flex items-center justify-between py-3 px-4 bg-[var(--surface)] rounded-[var(--radius-md)]">
                   <span className="text-sm text-[var(--muted)]">Current balance</span>
@@ -644,25 +445,18 @@ export function BuyCreditsModal() {
                   </span>
                 </div>
               )}
-
-              {/* Package info */}
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   {CREDIT_BUNDLES.map((bundle) => {
                     const isSelected = bundle.amountUsd === selectedBundle.amountUsd;
-
                     return (
-                      <button
-                        key={bundle.amountUsd}
-                        type="button"
-                        onClick={() => setSelectedBundle(bundle)}
+                      <button key={bundle.amountUsd} type="button" onClick={() => setSelectedBundle(bundle)}
                         className={`rounded-[var(--radius-md)] border px-3 py-3 text-center transition-colors ${
                           isSelected
                             ? "border-[var(--accent)] bg-[var(--accent)]/10"
                             : "border-[var(--divider)] bg-[var(--surface)] hover:bg-[var(--divider)]"
                         }`}
-                        aria-pressed={isSelected}
-                      >
+                        aria-pressed={isSelected}>
                         <p className="text-lg font-semibold text-[var(--foreground)]">
                           ${bundle.amountUsd}
                         </p>
@@ -674,13 +468,10 @@ export function BuyCreditsModal() {
                             About {Math.floor(bundle.credits / imageCost)} images
                           </p>
                         ) : null}
-                      </button>
-                    );
+                      </button>);
                   })}
                 </div>
-
               </div>
-
               {/* Payment: one instruction; the logos only illustrate it (Cash App pays over Lightning) */}
               <div className="flex items-center justify-center gap-3 py-2">
                 <div className="flex shrink-0 items-center" aria-hidden="true">
@@ -692,7 +483,6 @@ export function BuyCreditsModal() {
                   Pay with any Lightning wallet, including Cash App. On-chain bitcoin is not supported.
                 </p>
               </div>
-
               {/* Session-only warning */}
               <div className="rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--divider)] px-4 py-3 text-xs">
                 <p className="flex items-center gap-1.5 text-sm text-[var(--foreground)] font-semibold mb-1">
@@ -703,54 +493,34 @@ export function BuyCreditsModal() {
                   Your balance is kept on our server, but only this browser session can spend it. Clearing cookies or letting the session expire ends that access, and the balance cannot be recovered on another browser or device.
                 </p>
               </div>
-
-              {/* Buy button */}
-              <button
-                onClick={() => createInvoice(selectedBundle)}
+              <button onClick={() => createInvoice(selectedBundle)}
                 className="w-full py-3 bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-full)] font-medium hover:bg-[var(--accent-hover)] transition-colors"
               >
                 Buy {selectedBundle.credits} Credits · ${selectedBundle.amountUsd}
               </button>
-
               {/* Admin Access - only when the page is opened with ?admin */}
               {showAdminEntry && (
               <div className="pt-4 border-t border-[var(--divider)]">
-                <button
-                  onClick={() => setShowAdminInput(!showAdminInput)}
+                <button onClick={() => setShowAdminInput(!showAdminInput)}
                   className="flex items-center justify-center gap-2 w-full py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
                 >
                   <Shield size={14} />
                   <span>Admin Access</span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform ${showAdminInput ? "rotate-180" : ""}`}
-                  />
+                  <ChevronDown size={14} className={`transition-transform ${showAdminInput ? "rotate-180" : ""}`} />
                 </button>
-
                 {showAdminInput && (
                   <div className="mt-3 space-y-3">
-                    <input
-                      type="password"
-                      value={adminPassword}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      onKeyDown={handleAdminKeyDown}
-                      placeholder="Enter admin password"
+                    <input type="password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)}
+                      onKeyDown={handleAdminKeyDown} placeholder="Enter admin password"
                       className="w-full px-4 py-3 bg-[var(--surface)] border border-[var(--divider)] rounded-[var(--radius-md)] text-[var(--foreground)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                      disabled={adminSubmitting}
-                    />
+                      disabled={adminSubmitting} />
                     {adminError && (
                       <p className="text-sm text-[var(--error)]">{adminError}</p>
                     )}
-                    <button
-                      onClick={handleAdminLogin}
-                      disabled={adminSubmitting}
+                    <button onClick={handleAdminLogin} disabled={adminSubmitting}
                       className="w-full py-2 bg-[var(--surface)] text-[var(--foreground)] rounded-[var(--radius-md)] font-medium hover:bg-[var(--divider)] transition-colors disabled:opacity-50"
                     >
-                      {adminSubmitting ? (
-                        <Loader2 size={18} className="animate-spin mx-auto" />
-                      ) : (
-                        "Login as Admin"
-                      )}
+                      {adminSubmitting ? (<Loader2 size={18} className="animate-spin mx-auto" />) : ("Login as Admin")}
                     </button>
                   </div>
                 )}
@@ -759,17 +529,14 @@ export function BuyCreditsModal() {
             </div>
           </>
         )}
-
         {state === "loading" && (
           <div className="flex flex-col items-center py-8">
             <Loader2 size={32} className="animate-spin text-[var(--accent)]" />
             <p className="mt-4 text-[var(--muted)]">Creating invoice...</p>
           </div>
         )}
-
         {state === "invoice" && invoice && (
           <div className="space-y-4">
-            {/* Price display */}
             <div className="text-center py-4 bg-[var(--surface)] rounded-[var(--radius-md)]">
               <p className="text-3xl font-bold text-[var(--foreground)]">
                 {invoice.amountSats.toLocaleString()} sats
@@ -778,8 +545,6 @@ export function BuyCreditsModal() {
                 ${invoice.amountUsd} = {invoice.credits} credits
               </p>
             </div>
-
-            {/* Payment method info */}
             <div className="flex items-center justify-center gap-3 py-1">
               <p className="text-sm text-[var(--muted)]">Scan with</p>
               <div className="flex items-center gap-1.5">
@@ -795,67 +560,59 @@ export function BuyCreditsModal() {
                 <span className="text-sm font-medium text-[var(--foreground)]">Lightning</span>
               </div>
             </div>
-
-            {/* QR Code */}
             <div className="flex justify-center">
               {qrDataUrl ? (
-                <Image
-                  src={qrDataUrl}
-                  alt="Lightning Invoice QR Code"
-                  width={192}
-                  height={192}
-                  className="w-48 h-48 rounded-[var(--radius-md)]"
-                />
+                <Image src={qrDataUrl} alt="Lightning Invoice QR Code" width={192} height={192}
+                  className="w-48 h-48 rounded-[var(--radius-md)]" />
               ) : (
                 <div className="w-48 h-48 bg-[var(--surface)] rounded-[var(--radius-md)] flex items-center justify-center border border-[var(--divider)]">
                   <Loader2 size={24} className="animate-spin text-[var(--muted)]" />
                 </div>
               )}
             </div>
-
-            {/* BOLT11 */}
             <div className="space-y-2">
               <p className="text-sm text-[var(--muted)]">Lightning Invoice</p>
               <div className="flex items-center gap-2">
                 <code className="flex-1 text-xs bg-[var(--surface)] p-3 rounded-[var(--radius-sm)] overflow-hidden text-ellipsis whitespace-nowrap">
                   {invoice.bolt11}
                 </code>
-                <button
-                  onClick={copyBolt11}
+                <button onClick={copyBolt11}
                   className="p-2 bg-[var(--surface)] rounded-[var(--radius-sm)] hover:bg-[var(--divider)] transition-colors"
-                  aria-label="Copy invoice"
-                  title={copied ? "Copied!" : "Copy"}
-                >
-                  {copied ? (
-                    <Check size={18} className="text-[var(--success)]" />
-                  ) : (
-                    <Copy size={18} className="text-[var(--muted)]" />
-                  )}
+                  aria-label="Copy invoice" title={copied ? "Copied!" : "Copy"}>
+                  {copied ? (<Check size={18} className="text-[var(--success)]" />) : (<Copy size={18} className="text-[var(--muted)]" />)}
                 </button>
               </div>
             </div>
-
-            {/* Status */}
             <div className="flex items-center justify-center gap-2 py-2">
               <Loader2 size={16} className="animate-spin text-[var(--muted)]" />
               <p className="text-sm text-[var(--muted)]">
-                Waiting for payment...
+                {settling
+                  ? "Payment accepted — confirming settlement..."
+                  : timeLeftMs === 0
+                    ? "Checking final payment status..."
+                    : "Waiting for payment..."}
               </p>
             </div>
             <p className="text-xs text-center text-[var(--muted)]">
-              Expires in {formatTimeLeft(timeLeftMs)}
+              {settling
+                ? "Do not pay again. Credits will appear automatically once settled."
+                : timeLeftMs === 0
+                  ? "Countdown ended. Waiting for the server to confirm status."
+                  : `Expires in ${formatTimeLeft(timeLeftMs)}`}
             </p>
-
-            {/* Cancel and go back */}
-            <button
-              onClick={handleCancelInvoice}
-              className="w-full py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
-            >
-              Cancel and go back
-            </button>
+            {settling ? (
+              <button onClick={handleClose}
+                className="w-full py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition-colors">
+                Close while confirming
+              </button>
+            ) : (
+              <button onClick={handleCancelInvoice}
+                className="w-full py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition-colors">
+                Cancel and go back
+              </button>
+            )}
           </div>
         )}
-
         {state === "success" && (
           <div className="flex flex-col items-center py-8">
             <div className="w-16 h-16 bg-[var(--success)]/10 rounded-full flex items-center justify-center mb-4">
@@ -867,15 +624,13 @@ export function BuyCreditsModal() {
             <p className="text-[var(--muted)] mt-1">
               {invoice?.credits ?? selectedBundle.credits} credits added to your account
             </p>
-            <button
-              onClick={handleClose}
+            <button onClick={handleClose}
               className="mt-6 w-full py-3 bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-full)] font-medium hover:bg-[var(--accent-hover)] transition-colors"
             >
               Continue
             </button>
           </div>
         )}
-
         {state === "error" && (
           <div className="flex flex-col items-center py-8">
             <div className="w-16 h-16 bg-[var(--error)]/10 rounded-full flex items-center justify-center mb-4">
@@ -887,8 +642,7 @@ export function BuyCreditsModal() {
             <p className="text-[var(--muted)] mt-1 text-center">
               {error || "Please try again"}
             </p>
-            <button
-              onClick={() => createInvoice(selectedBundle)}
+            <button onClick={() => createInvoice(selectedBundle)}
               className="mt-6 w-full py-3 bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-full)] font-medium hover:bg-[var(--accent-hover)] transition-colors"
             >
               Try Again
@@ -896,8 +650,7 @@ export function BuyCreditsModal() {
           </div>
         )}
       </div>
-    </div>
-  );
+    </div>);
 }
 
 function formatTimeLeft(ms: number) {
@@ -905,8 +658,6 @@ function formatTimeLeft(ms: number) {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-  }
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }

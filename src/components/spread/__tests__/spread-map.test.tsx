@@ -131,6 +131,7 @@ it("holds the feedback prompt back while the map shows, where it would cover the
   setAdvancedSetting("feedbackPrompts", true);
   try {
     await render();
+    await act(async () => vi.dynamicImportSettled());
     expect(host.querySelector("[data-feedback-prompt]")?.getAttribute("data-suppressed")).toBe("false");
     await open();
     expect(host.querySelector("[data-feedback-prompt]")?.getAttribute("data-suppressed")).toBe("true");

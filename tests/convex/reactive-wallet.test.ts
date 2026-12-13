@@ -48,6 +48,27 @@ describe("authoritative available credits and holds", () => {
     await t.mutation(internal.sessions.reconcileStaleReservations, {});
     expect(await wallet()).toMatchObject({ credits: 100, pendingCredits: 0 });
   });
+  it("skips closed history and releases marked and legacy holds newest first across equal timestamps", async () => {
+    const { t, wallet } = await setup(70);
+    await t.run(async ctx => {
+      const createdAt = Date.now() - 3600000;
+      const hold = (generationId: string, delta: number, pendingReservation?: boolean) =>
+        ctx.db.insert("creditLedger", { sid, generationId, delta, reason: "reservation", createdAt, pendingReservation });
+      await hold("open", -10, true);
+      await hold("legacy", -20);
+      for (let i = 0; i < 100; i++) {
+        await hold(`closed-${i}`, -1, false);
+        await ctx.db.insert("creditLedger", { sid, generationId: `closed-${i}`, delta: 1, reason: "refund", createdAt });
+      }
+    });
+    const sweep = () => t.mutation(internal.sessions.reconcileStaleReservations, { limit: 1 });
+    // Look at the head of each index range to determine which hold is newer.
+    expect(await sweep()).toMatchObject({ scanned: 2, released: 1, totalRefundedCredits: 20 });
+    expect(await wallet()).toMatchObject({ credits: 90, pendingCredits: 10 });
+    expect(await sweep()).toMatchObject({ scanned: 1, released: 1, totalRefundedCredits: 10 });
+    expect(await sweep()).toMatchObject({ scanned: 0, released: 0 });
+    expect(await wallet()).toMatchObject({ credits: 100, pendingCredits: 0 });
+  });
   it("backfills legacy markers without altering amounts and tolerates settlement between pages", async () => {
     const { t, wallet } = await setup();
     await t.run(async ctx => {

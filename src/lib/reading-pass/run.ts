@@ -1,48 +1,31 @@
-/**
- * The owner-run reading pass (#169): read every root division, merge the casts, draft moments
- * for prose works, draft the brief, and write a candidate analysis generation. The run is
- * resumable: completed division readings are kept in a state object the command persists, so a
- * failed or repeated command never repeats a completed paid call. A hard provider-spend budget
- * is checked before every call from the model's list prices; owner spend is recorded in the
- * state and no guest credit is ever reserved.
- *
- * The candidate it writes is not activatable: entries have no canon stages until the canon
- * slice drafts them, so readiness cannot be reached from this command alone.
- */
+// The owner-run reading pass (#169): read every root division, merge the casts, draft moments for prose works, draft the
+// brief, and write a candidate analysis generation. The run is resumable: completed division readings are kept in a state
+// object the command persists, so a failed or repeated command never repeats a completed paid call. The candidate it writes is
+// not activatable: entries have no canon stages until the canon slice drafts them, so readiness cannot be reached from this
+// command alone.
 import { createWorkReader, type WorkReader } from "../work-input";
 import { readDivision, rootDivisions, type DivisionReading, DivisionReadError } from "./division";
 import { mergeCasts, type MergeResult, type SameNameHints } from "./merge";
 import { readMoments, unitMoments, type MomentRange } from "./moments";
 import { draftBrief, type BriefDraft } from "./brief";
 import { BudgetExceededError, estimateRequestCostUsd, type TextModel, type TextModelRequest, type TextModelResult } from "./model";
+import type { CanonEntryResult } from "./canon";
 import type { AnalysisRecordInput, AnalysisStore } from "./store";
 import type { StyleLibrary } from "../work-preparation";
 import { contentVersion } from "../../../convex/_helpers/contentVersion";
 import { responseSchema } from "./prompts";
 
 export type SpendLedgerEntry = { label: string; model: string; costUsd: number | null; promptTokens: number | null; completionTokens: number | null; elapsedMs: number; at: string };
-
 export type ReadingPassState = {
-  schemaVersion: 1;
-  workId: string;
-  workVersion: string;
-  readings: Record<string, DivisionReading>;
+  schemaVersion: 1; workId: string; workVersion: string; readings: Record<string, DivisionReading>;
   failures: Record<string, { attempts: DivisionReading["attempts"]; at: string }>;
-  merge: MergeResult | null;
-  /** Accepted merge batches, keyed by their initial prompt identity, so interrupted merges resume free. */
-  mergeResponses?: Record<string, TextModelResult>;
-  /** Every paid merge answer remains audit evidence, including rejected and conflicting rulings. */
+  merge: MergeResult | null; mergeResponses?: Record<string, TextModelResult>;
   mergeAttempts?: Array<{ key: string; result: TextModelResult }>;
-  moments: Record<string, MomentRange[]>;
-  brief: BriefDraft | null;
-  staged: { generation: number; records: number } | null;
+  moments: Record<string, MomentRange[]>; brief: BriefDraft | null; staged: { generation: number; records: number } | null;
   ledger: SpendLedgerEntry[];
 };
 
-export type WorkHints = {
-  sectionTargets?: Record<string, number>;
-  sameNames?: SameNameHints;
-};
+export type WorkHints = { sectionTargets?: Record<string, number>; sameNames?: SameNameHints; };
 
 export { BudgetExceededError };
 
@@ -50,34 +33,35 @@ export function emptyState(workId: string, workVersion: string): ReadingPassStat
   return { schemaVersion: 1, workId, workVersion, readings: {}, failures: {}, merge: null, moments: {}, brief: null, staged: null, ledger: [] };
 }
 
-export function spentUsd(state: ReadingPassState): number {
-  return state.ledger.reduce((sum, e) => sum + (e.costUsd ?? 0), 0);
-}
+export function spentUsd(state: Pick<ReadingPassState, "ledger">): number { return state.ledger.reduce((sum, e) => sum + (e.costUsd ?? 0), 0); }
 
-/** Wrap a model so every call is checked against the budget first and recorded in the ledger. */
-function budgeted(model: TextModel, state: ReadingPassState, budgetUsd: number, onChange: () => Promise<void>): TextModel {
+/** Budget-checked model that also reserves the estimates of calls in flight, so parallel drafting cannot overshoot. */
+export function budgeted(model: TextModel, state: Pick<ReadingPassState, "ledger">, budgetUsd: number, onChange: () => Promise<void>): TextModel {
+  let reserved = 0;
   return {
     id: model.id,
     async complete(request: TextModelRequest): Promise<TextModelResult> {
       const estimate = estimateRequestCostUsd(request);
       const spent = spentUsd(state);
-      if (spent + estimate > budgetUsd) throw new BudgetExceededError(spent, estimate, budgetUsd);
-      const result = await model.complete(request);
-      state.ledger.push({ label: request.label, model: result.model, costUsd: result.usage.costUsd, promptTokens: result.usage.promptTokens, completionTokens: result.usage.completionTokens, elapsedMs: result.elapsedMs, at: new Date().toISOString() });
-      await onChange();
-      return result;
+      if (spent + reserved + estimate > budgetUsd) throw new BudgetExceededError(spent + reserved, estimate, budgetUsd);
+      reserved += estimate;
+      try {
+        const result = await model.complete(request);
+        state.ledger.push({ label: request.label, model: result.model, costUsd: result.usage.costUsd, promptTokens: result.usage.promptTokens, completionTokens: result.usage.completionTokens, elapsedMs: result.elapsedMs, at: new Date().toISOString() });
+        await onChange();
+        return result;
+      } finally {
+        reserved -= estimate;
+      }
     },
   };
 }
 
 export type ReadingPassPlan = {
   divisions: Array<{ id: string; label: string; units: number; done: boolean; unitsPerSection: number }>;
-  estimatedUsd: number;
-  spentUsd: number;
-  remainingCalls: number;
+  estimatedUsd: number; spentUsd: number; remainingCalls: number;
 };
 
-/** What a run would do and roughly cost, without any call. */
 export function planReadingPass(work: WorkReader, state: ReadingPassState, options: { unitsPerSection?: number; hints?: WorkHints }): ReadingPassPlan {
   const divisions = rootDivisions(work).map((d) => {
     const target = unitsPerSectionFor(d, work, options);
@@ -100,17 +84,9 @@ function unitsPerSectionFor(division: { id: string; units: readonly unknown[] },
 }
 
 export async function runReadingPass(options: {
-  workFile: unknown;
-  workVersion: string;
-  model: TextModel;
-  store: AnalysisStore | null;
-  state: ReadingPassState;
-  saveState: (state: ReadingPassState) => Promise<void>;
-  budgetUsd: number;
-  hints?: WorkHints;
-  unitsPerSection?: number;
-  library?: StyleLibrary;
-  log?: (line: string) => void;
+  workFile: unknown; workVersion: string; model: TextModel; store: AnalysisStore | null; state: ReadingPassState;
+  saveState: (state: ReadingPassState) => Promise<void>; budgetUsd: number; hints?: WorkHints; unitsPerSection?: number;
+  library?: StyleLibrary; log?: (line: string) => void;
 }): Promise<ReadingPassState> {
   const work = createWorkReader(options.workFile);
   const { state } = options;
@@ -119,7 +95,6 @@ export async function runReadingPass(options: {
   const log = options.log ?? (() => {});
   const save = () => options.saveState(state);
   const model = budgeted(options.model, state, options.budgetUsd, save);
-
   for (const division of rootDivisions(work)) {
     if (state.readings[division.id]) continue;
     const unitsPerSection = unitsPerSectionFor(division, work, options);
@@ -142,7 +117,6 @@ export async function runReadingPass(options: {
   }
   const failed = Object.keys(state.failures);
   if (failed.length) throw new Error(`${failed.length} division(s) could not be read: ${failed.join(", ")}. Fix or retry before merging.`);
-
   const readings = rootDivisions(work).map((d) => state.readings[d.id]);
   if (!state.merge) {
     log("merging casts");
@@ -168,7 +142,6 @@ export async function runReadingPass(options: {
     log(`  ${state.merge.entries.length} entries from ${state.merge.groups.length} groups in ${state.merge.calls} call(s)`);
   }
   const merge = state.merge;
-
   if (work.momentMode === "reading-pass") {
     for (const division of rootDivisions(work)) {
       if (state.moments[division.id]) continue;
@@ -183,14 +156,12 @@ export async function runReadingPass(options: {
     }
     await save();
   }
-
   if (!state.brief) {
     log("drafting the brief");
     state.brief = await draftBrief({ workId: work.work.id, workTitle: work.work.title, workAuthor: work.work.author, readings, sections: merge.sections, entries: merge.entries, model, library: options.library });
     await save();
     log(`  ${state.brief.brief.eras.length} era(s), ${state.brief.brief.depictionRules.length} rule(s), styles ${state.brief.brief.styleIds.join(", ")}` + (state.brief.validationErrors.length ? `; validation: ${state.brief.validationErrors.join("; ")}` : ""));
   }
-
   if (options.store && !state.staged) {
     const records = analysisRecords(state);
     log(`staging ${records.length} records as a candidate generation`);
@@ -204,20 +175,32 @@ export async function runReadingPass(options: {
   return state;
 }
 
-/** The analysis records a completed reading produces: entries without stages, sections, moments. */
-export function analysisRecords(state: ReadingPassState): AnalysisRecordInput[] {
+// A first reading has no canon yet. The later pass fills in stages and
+// provenance while retaining the same entry, section and moment identities.
+export function analysisRecords(state: ReadingPassState, entries?: Record<string, CanonEntryResult>): AnalysisRecordInput[] {
   const merge = state.merge;
   const brief = state.brief;
   if (!merge || !brief) throw new Error("Merge and brief must be complete before records are built");
   const records: AnalysisRecordInput[] = [];
   for (const e of merge.entries) {
-    records.push({ kind: "entry", recordId: e.id, payload: { kind: "entry", name: e.name, entryKind: e.kind, aliases: e.aliases, note: e.note, members: e.members, stages: [] } });
+    const canon = entries?.[e.id];
+    records.push({ kind: "entry", recordId: e.id,
+      ...(canon?.promptVersion ? { inputs: [{ kind: "prompt", recordId: "canon", version: canon.promptVersion }] } : {}),
+      payload: {
+        kind: "entry", name: e.name, entryKind: e.kind, aliases: e.aliases, note: e.note, members: e.members,
+        ...(canon ? { hasForm: canon.hasForm } : {}),
+        stages: canon ? canon.stages.map((s) => ({ id: s.id, label: s.label, text: s.text, quotes: s.quotes,
+          ...(!canon.hasForm && s.showing ? { showing: s.showing } : {}) })) : [],
+      } });
   }
+  const stageFor = (entryId: string, sectionId: string) => {
+    const entry = entries?.[entryId];
+    return entry?.sectionStages[sectionId] ?? entry?.stages[0]?.id ?? "main";
+  };
   for (const s of merge.sections) {
     records.push({ kind: "section", recordId: s.firstUnitId, payload: {
       kind: "section", title: s.title, firstUnit: s.firstUnitId, lastUnit: s.lastUnitId, era: brief.sectionEras[s.firstUnitId],
-      // Stage assignment is canon's job; "main" is the placeholder the canon slice rewrites.
-      cast: [...s.onStage.map((o) => ({ entryId: o.id, stageId: "main", named: o.named })), ...s.setting.map((id) => ({ entryId: id, stageId: "main" }))],
+      cast: [...s.onStage.map((o) => ({ entryId: o.id, stageId: stageFor(o.id, s.firstUnitId), named: o.named })), ...s.setting.map((id) => ({ entryId: id, stageId: stageFor(id, s.firstUnitId) }))],
       mentionedOnly: s.mentionedOnly,
     } });
   }

@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import outline from "@/data/bible-map-outline.json";
@@ -12,23 +11,15 @@ import type { SettingPlace, VerseSetting } from "@/lib/verse-setting";
 import { andList, atSite, listNames, MarkerCard, rank, type MapHere, type MarkerEntry } from "./place-card";
 import { remember, remembered } from "./place-map-memory";
 
-/** The map's box in map units: x, y (top-left), width and height. */
-export interface MapFrame {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export interface MapFrame { x: number; y: number; width: number; height: number; }
 
 /** The smallest stretch of latitude the map shows (in degrees): a few towns apart, or a whole land for a region. */
 const MIN_SPAN = 3.5;
 const MIN_REGION_SPAN = 9;
 
-/**
- * The part of the world that frames a setting: every proposed site with room around it, at least a few towns
- * across (a whole land when the setting is only regions), and never past the edges of the map outline. `minSpan`
- * overrides how close it may come, for the zoom steps.
- */
+// The part of the world that frames a setting: every proposed site with room around it, at least a few towns across (a whole
+// land when the setting is only regions), and never past the edges of the map outline. `minSpan` overrides how close it may
+// come, for the zoom steps.
 export function frameSetting(setting: VerseSetting, minSpan?: number): MapFrame {
   const sites = setting.places.flatMap((place) => place.sites);
   const lons = sites.map((site) => site.lon);
@@ -46,26 +37,20 @@ export function frameSetting(setting: VerseSetting, minSpan?: number): MapFrame 
   return { x, y, width: right - x, height: bottom - y };
 }
 
-/** The map's zoom steps, closest first; the land is how the map opens. */
 export type ZoomStep = Extract<MapExploration, { action: "zoom" }>["step"];
 export const ZOOM_STEPS: ZoomStep[] = ["here", "land", "world"];
 const STEP_NAMES: Record<ZoomStep, [string, string]> = { here: ["Here", "Here"], land: ["The land", "Land"], world: ["The Bible world", "World"] };
 
 /** The closest the Here step comes: half a degree of latitude, about 55 km. */
 const HERE_SPAN = 0.5;
-/** Below this map width, in pixels, the zoom steps take their short names and drop − and +. */
 const COMPACT_WIDTH = 720;
-/** The locator's size, and the least map width it shows on. */
 const LOCATOR = { width: 144, height: 88 };
 const LOCATOR_ROOM = 600;
-/** The Bible world: Greece and Libya to Persia, Ethiopia's edge to the Black Sea. */
 const BIBLE_WORLD = { west: 8, east: 56, south: 14, north: 44 };
 
-/**
- * Each zoom step's frame, and whether it shows anything the land does not in this box: Here closes in on the sites,
- * the land is the opening frame, and the Bible world is that region joined with the land, so the setting stays in it.
- * Frames are compared as the box fits them, so a frame narrower only where the box's other side limits it counts as the same.
- */
+// Each zoom step's frame, and whether it shows anything the land does not in this box: Here closes in on the sites, the land
+// is the opening frame, and the Bible world is that region joined with the land, so the setting stays in it. Frames are
+// compared as the box fits them, so a frame narrower only where the box's other side limits it counts as the same.
 export function zoomFrames(setting: VerseSetting, box: MapBox): { frames: Record<ZoomStep, MapFrame>; usable: Record<ZoomStep, boolean> } {
   const land = frameSetting(setting);
   const here = frameSetting(setting, HERE_SPAN);
@@ -85,7 +70,6 @@ export function zoomFrames(setting: VerseSetting, box: MapBox): { frames: Record
 
 export { resetPlaceMap } from "./place-map-memory";
 
-/** The map's one line about its setting, in words a reader can trust. */
 export function settingNote(setting: VerseSetting): string {
   const names = listNames(setting.places, true);
   const inRegion = setting.places.every((place) => place.region);
@@ -116,34 +100,18 @@ const PALETTE: Record<MapView, { sea: string; land: string; coast: string; river
   today: { sea: "#0d1620", land: "#23282c", coast: "#5a6770", river: "#3f6679" },
 };
 const BORDER = "#b4c0c8";
-
 type TodayCountry = [name: string, x: number, y: number, rank: number];
 type TodayCity = [name: string, x: number, y: number, rank: number, capital: number];
 const todayCountries = today.countries as TodayCountry[];
 const todayCities = today.cities as TodayCity[];
 const GOLD = "#e8c37a";
 const INK = "#f3e6c8";
-// Behind each name, so it reads over coast, river and ring alike.
 const HALO = "#17110b";
 
-/**
- * One spot on the map: a ring when a debated place is proposed there, otherwise a pin. Places that share the spot
- * (Jerusalem and Zion, or two places both proposed at one town) share its marker, its name and its card.
- */
+/** One spot on the map: a ring when a debated place is proposed there, otherwise a pin. */
 interface Marker {
-  key: string;
-  /** Where it is, in map units. */
-  x: number;
-  y: number;
-  /** The ring's radius in screen pixels, growing with how widely sources favour the site; 0 for a pin. */
-  radius: number;
-  /** A site here is as widely favoured as any proposed for its place. */
-  favoured: boolean;
-  /** A settled place is here, so it has a pin's dot. */
-  pinned: boolean;
-  entries: MarkerEntry[];
-  /** The names the map writes beside it. */
-  names: string[];
+  key: string; x: number; y: number; radius: number; favoured: boolean;
+  pinned: boolean; entries: MarkerEntry[]; names: string[];
 }
 
 /** The markers of a setting, largest ring first, so a smaller ring and every pin are drawn over (and reachable above) it. */
@@ -153,7 +121,6 @@ export function settingMarkers(setting: VerseSetting): Marker[] {
   for (const place of setting.places) {
     if (place.region && !place.debated) continue;
     place.sites.forEach((site, index) => {
-      // About a kilometre: closer than that is one spot at any zoom the map shows.
       const key = `${site.lon.toFixed(2)},${site.lat.toFixed(2)}`;
       const [x, y] = project(site.lon, site.lat);
       const marker = markers.get(key) ?? { key, x, y, radius: 0, favoured: false, pinned: false, entries: [], names: [] };
@@ -174,51 +141,22 @@ export function settingMarkers(setting: VerseSetting): Marker[] {
   return [...markers.values()].sort((a, b) => b.radius - a.radius);
 }
 
-/** A rectangle in screen pixels. */
-interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
+interface Box { left: number; top: number; right: number; bottom: number; }
 const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const inside = (box: Box, band: Box) => box.left >= band.left && box.right <= band.right && box.top >= band.top && box.bottom <= band.bottom;
 
-/** About how wide a name is in the serif face (no layout pass to measure it). */
 const nameWidth = (text: string, size: number, spacing = 0, capitals = false) => text.length * (size * (capitals ? 0.72 : 0.5) + spacing);
 /** About how wide a city's name is in the sans face, with its outline: wider than the serif reckoning. */
 const sansNameWidth = (text: string, size: number) => text.length * size * 0.6 + 3;
 
-/** A name placed on the map, in screen pixels: its anchor point, alignment and size. */
-export interface PlacedName {
-  key: string;
-  text: string;
-  x: number;
-  y: number;
-  anchor: "start" | "middle" | "end";
-  size: number;
-}
+export interface PlacedName { key: string; text: string; x: number; y: number; anchor: "start" | "middle" | "end"; size: number; }
 
-/**
- * Where each marker's name goes, in screen pixels: beside its marker on the right, else the left, above, below or at a corner,
- * never over another name, a region's name or another marker's centre, and inside the map's free band. A name with no
- * room is left out; its marker's card still names it.
- */
+// Where each marker's name goes, in screen pixels: beside its marker on the right, else the left, above, below or at a corner,
+// never over another name, a region's name or another marker's centre, and inside the map's free band.
 export function placeNames(
   markers: { key: string; left: number; top: number; radius: number; names: string[] }[],
-  regions: Box[],
-  band: Box,
-  size: number,
-  {
-    spots = 8,
-    widthOf = nameWidth,
-  }: {
-    /** How many of the spots to try: all eight, or only the four beside, above and below (no corners). */
-    spots?: number;
-    /** How wide a name is reckoned, for a face other than the serif. */
-    widthOf?: (text: string, size: number) => number;
-  } = {},
+  regions: Box[], band: Box, size: number,
+  { spots = 8, widthOf = nameWidth }: { spots?: number; widthOf?: (text: string, size: number) => number; } = {},
 ): PlacedName[] {
   const taken: Box[] = [...regions];
   const centres = markers.map((marker) => ({ key: marker.key, box: { left: marker.left - 6, top: marker.top - 6, right: marker.left + 6, bottom: marker.top + 6 } }));
@@ -226,7 +164,6 @@ export function placeNames(
   // The most favoured and settled first, then by size: they matter most when there is room for only some.
   for (const marker of markers) {
     if (marker.names.length === 0) continue;
-    // All the names there, or where they will not fit, the first alone.
     const texts = marker.names.length > 1 ? [marker.names.join(" · "), marker.names[0]] : marker.names;
     const ascent = size * 0.75;
     const descent = size * 0.25;
@@ -236,7 +173,6 @@ export function placeNames(
       { x: marker.left - reach, y: marker.top + size * 0.3, anchor: "end" },
       { x: marker.left, y: marker.top - reach - descent, anchor: "middle" },
       { x: marker.left, y: marker.top + reach + ascent, anchor: "middle" },
-      // Then the corners, for a crowded spot.
       { x: marker.left + reach * 0.7, y: marker.top - reach * 0.7, anchor: "start" },
       { x: marker.left + reach * 0.7, y: marker.top + reach * 0.7 + ascent, anchor: "start" },
       { x: marker.left - reach * 0.7, y: marker.top - reach * 0.7, anchor: "end" },
@@ -256,17 +192,14 @@ export function placeNames(
   return placed;
 }
 
-/** The box a placed name covers, in screen pixels, as `placeNames` reckons it. */
 export function nameBox(name: PlacedName): Box {
   const width = nameWidth(name.text, name.size);
   const left = name.anchor === "start" ? name.x : name.anchor === "end" ? name.x - width : name.x - width / 2;
   return { left, top: name.y - name.size * 0.75, right: left + width, bottom: name.y + name.size * 0.25 };
 }
 
-/**
- * Where the locator goes, in screen pixels: the map's bottom-right corner, just above the note, on a map wide enough
- * for it. It gives way (null) where it would cover any of `avoid`, the places the verse names.
- */
+// Where the locator goes, in screen pixels: the map's bottom-right corner, just above the note, on a map wide enough for it.
+// It gives way (null) where it would cover any of `avoid`, the places the verse names.
 export function locatorSpot(box: MapBox, avoid: Box[]): Box | null {
   if (box.width < LOCATOR_ROOM) return null;
   const spot = { left: box.width - 24 - LOCATOR.width, top: box.height - box.bottom - LOCATOR.height, right: box.width - 24, bottom: box.height - box.bottom };
@@ -276,68 +209,44 @@ export function locatorSpot(box: MapBox, avoid: Box[]): Box | null {
   return avoid.some((other) => overlaps(margin, other)) ? null : spot;
 }
 
-/** The least height of map kept clear for the verse's places between the controls and the note: a full ring (44 px) and a little. */
+// The least height of map kept clear for the verse's places between the controls and the note: a full ring (44 px) and a
+// little.
 const MIN_BAND = 56;
 
-/**
- * How far the map's free band stays from the box's top and bottom, in screen pixels: below the lowest control and
- * above the note. A map too short for that (a phone's strip beside Ask) reaches up under the controls, which sit at
- * its sides, so its places are never framed under the note.
- */
+// How far the map's free band stays from the box's top and bottom, in screen pixels: below the lowest control and above the
+// note. A map too short for that (a phone's strip beside Ask) reaches up under the controls, which sit at its sides, so its
+// places are never framed under the note.
 export function freeBand({ height, controlsBottom, footerTop }: { height: number; controlsBottom: number; footerTop: number | null }) {
   const bottom = footerTop === null ? 0 : height - footerTop + 8;
   const wanted = controlsBottom > 0 ? controlsBottom + 8 : 0;
   return { top: Math.max(0, Math.min(wanted, height - bottom - MIN_BAND)), bottom, clear: wanted };
 }
 
-/** The map's free band: below the controls, above the note, in screen pixels. */
 interface MapBox {
-  width: number;
-  height: number;
-  top: number;
-  bottom: number;
+  width: number; height: number; top: number; bottom: number;
   /** Where the controls end, when a short map's `top` reaches above it: faint names, the card and the locator stay below it. */
-  clear?: number;
-  /** Whether the zoom steps and Then · Today are put away, on a map too short for them and its places. */
-  squeezed?: boolean;
+  clear?: number; squeezed?: boolean;
   /** The height under the note that a card never covers: the page-turn dock on a computer. */
-  dock?: number;
-  /** How tall the note may grow before it scrolls. */
-  noteCap?: number;
+  dock?: number; noteCap?: number;
 }
 
-/**
- * The part of the map the box shows (a viewBox in map units) and the map units per screen pixel: the frame fits in the
- * band between the controls and the note, so no place the verse names sits under them.
- */
+// The part of the map the box shows (a viewBox in map units) and the map units per screen pixel: the frame fits in the band
+// between the controls and the note, so no place the verse names sits under them.
 export function fitView(frame: MapFrame, box: MapBox) {
   const bandTop = box.top;
   const bandHeight = Math.max(box.height - box.top - box.bottom, 40);
   const unit = Math.max(frame.width / box.width, frame.height / bandHeight);
   return {
-    unit,
-    x: frame.x + frame.width / 2 - (box.width * unit) / 2,
+    unit, x: frame.x + frame.width / 2 - (box.width * unit) / 2,
     y: frame.y + frame.height / 2 - (bandTop + bandHeight / 2) * unit,
-    width: box.width * unit,
-    height: box.height * unit,
+    width: box.width * unit, height: box.height * unit,
   };
 }
 
-/**
- * The map in the picture's place: the Bible world drawn from Natural Earth, with the verse's setting on it. A settled
- * place is a pin and its name; a debated place is a ring at each proposed site, sized by its score; a settled region
- * is a wide label. Well-known places around it are named faintly. Sizes are in screen pixels whatever the zoom, which
- * moves in three named steps.
- */
+/** The map in the picture's place: the Bible world drawn from Natural Earth, with the verse's setting on it. */
 export default function PlaceMapView({ setting, reference, here, onClose, onExplore, picture, takeFocus }: {
-  setting: VerseSetting;
-  reference: string;
-  here: MapHere;
-  onClose: () => void;
-  onExplore?: (exploration: MapExploration) => void;
-  /** The way back to the picture (the painting window), when the verse has one. */
+  setting: VerseSetting; reference: string; here: MapHere; onClose: () => void; onExplore?: (exploration: MapExploration) => void;
   picture?: ReactNode;
-  /** Whether the map should take focus as it opens: it was opened from the keyboard. */
   takeFocus?: () => boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -389,7 +298,6 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
   useEffect(() => {
     if (takeFocus?.()) map.current?.focus();
   }, [takeFocus]);
-
   // The marker under the pointer or keyboard focus, which previews its card, and the one opened by a click, tap or
   // Enter, whose card stays and can be used.
   const [preview, setPreview] = useState<string | null>(null);
@@ -411,7 +319,6 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
     onExplore?.({ action: "view", view: next });
   };
   const colours = PALETTE[mapView];
-
   const markers = settingMarkers(setting);
   // A card opened at a site this verse's setting does not have closes as the page turns, or as the map opens on one.
   const openedHere = opened !== null && markers.some((marker) => marker.key === opened);
@@ -420,7 +327,6 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
     setSeenSetting(setting);
     if (opened !== null && !openedHere) setOpened(null);
   }
-
   // Before the box is measured (and in tests), a nominal box.
   const size = measured ?? { width: 800, height: 600, top: 0, bottom: 0 };
   const { frames, usable } = zoomFrames(setting, size);
@@ -439,12 +345,9 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
   const stepIndex = ZOOM_STEPS.indexOf(step);
   const closer = ZOOM_STEPS.slice(0, stepIndex).reverse().find((candidate) => usable[candidate]) ?? null;
   const wider = ZOOM_STEPS.slice(stepIndex + 1).find((candidate) => usable[candidate]) ?? null;
-
   const view = fitView(frames[step], size);
   const px = (pixels: number) => pixels * view.unit;
-  /** Where a map point sits in the box, in screen pixels. */
   const toScreen = (x: number, y: number) => ({ left: (x - view.x) / view.unit, top: (y - view.y) / view.unit });
-
   const band = { left: 4, top: Math.max(4, size.top - 8), right: size.width - 4, bottom: size.height - Math.max(4, size.bottom - 8) };
   // Context (the faint ancient places, today's countries and cities) never reaches under the controls or the header,
   // even where a short map lets the setting.
@@ -460,7 +363,6 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
   const regions = setting.places.filter((place) => place.region && !place.debated).map((place) => {
     const at = toScreen(...project(place.sites[0].lon, place.sites[0].lat));
     const width = nameWidth(place.name, 17, 5, true);
-    // Kept inside the box, so a region at the frame's edge is still read whole.
     const start = clamp(at.left, width / 2 + 6, size.width - width / 2 - 6);
     const boxAt = (left: number, top: number) => ({ left: left - width / 2, top: top - 14, right: left + width / 2, bottom: top + 4 });
     const clear = (box: Box) => inside(box, band) && !regionBoxes.some((other) => overlaps(box, other)) && !rings.some((ring) => overlaps(box, ring));
@@ -473,19 +375,15 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
   const locatorBox = step === "world" ? null : locatorSpot(size, [...rings, ...regionBoxes]);
   const onlyOneDebated = setting.places.length === 1 && setting.places[0].debated;
   const names = placeNames(
-    [...markers]
-      .sort((a, b) => Number(b.favoured || b.pinned) - Number(a.favoured || a.pinned) || b.radius - a.radius)
+    [...markers].sort((a, b) => Number(b.favoured || b.pinned) - Number(a.favoured || a.pinned) || b.radius - a.radius)
       .map((marker) => ({ key: marker.key, ...toScreen(marker.x, marker.y), radius: marker.radius, names: marker.names })),
-    locatorBox ? [...regionBoxes, locatorBox] : regionBoxes,
-    band,
-    onlyOneDebated ? 13 : 15,
+    locatorBox ? [...regionBoxes, locatorBox] : regionBoxes, band, onlyOneDebated ? 13 : 15,
   );
   // Well-known places around the setting, faint and small, the most named first and only where a name fits clear of
   // everything the setting draws.
   const settingNames = new Set(setting.places.map((place) => place.name));
   const centres = markers.map((marker) => toScreen(marker.x, marker.y));
-  const nearbyDots = mapView === "today" ? [] : contextPlaces()
-    .filter((place) => !settingNames.has(place.name))
+  const nearbyDots = mapView === "today" ? [] : contextPlaces().filter((place) => !settingNames.has(place.name))
     .map((place) => ({ place, at: toScreen(...project(place.lon, place.lat)) }))
     .filter(({ at }) => at.left > contextBand.left + 8 && at.left < contextBand.right - 8 && at.top > contextBand.top + 8 && at.top < contextBand.bottom - 8)
     .filter(({ at }) => centres.every((centre) => Math.hypot(centre.left - at.left, centre.top - at.top) > 16))
@@ -494,10 +392,8 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
   const faint = placeNames(
     nearbyDots.map(({ place, at }) => ({ key: place.id, ...at, radius: 0, names: [place.name] })),
     [...regionBoxes, ...rings, ...names.map(nameBox), ...(locatorBox ? [locatorBox] : [])],
-    contextBand,
-    12,
+    contextBand, 12,
   ).slice(0, 10);
-
   // Today's map: country names where Natural Earth puts them, then the most important cities that fit, each clear of
   // everything the setting draws.
   const lettering = [...regionBoxes, ...names.map(nameBox), ...(locatorBox ? [locatorBox] : [])];
@@ -517,8 +413,7 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
       countryLabels.push({ name, left: at.left, top: at.top });
     }
     const reaches = markers.map((marker) => ({ ...toScreen(marker.x, marker.y), reach: Math.max(marker.radius, 14) + 4 }));
-    const candidates = todayCities
-      .map(([name, x, y], index) => ({ key: `city-${index}`, name, at: toScreen(x, y) }))
+    const candidates = todayCities.map(([name, x, y], index) => ({ key: `city-${index}`, name, at: toScreen(x, y) }))
       .filter(({ at }) => at.left > contextBand.left + 8 && at.left < contextBand.right - 8 && at.top > contextBand.top + 8 && at.top < contextBand.bottom - 8)
       // Never in a marker's ring or a pin's tap target, where it would read as a proposed site, nor on any lettering.
       .filter(({ at }) => reaches.every((marker) => Math.hypot(marker.left - at.left, marker.top - at.top) > marker.reach))
@@ -532,7 +427,6 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
     cityNames = placeNames(candidates.map(({ key, name, at }) => ({ key, ...at, radius: 0, names: [name] })), taken, contextBand, 12, { spots: 4, widthOf: sansNameWidth }).slice(0, compact ? 8 : 14);
     for (const placed of cityNames) cityDots.push({ key: placed.key, ...candidates.find((city) => city.key === placed.key)!.at });
   }
-
   const label = `Map of ${listNames(setting.places)}, where ${reference} happened`;
   // Today's names are drawn for the eye only; a screen reader hears them here.
   const todayId = useId();
@@ -563,7 +457,6 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
     setPreview(null);
     setOpened(key);
   };
-  // Opened from the keyboard, the card takes focus, so its links come next.
   useEffect(() => {
     if (!usableCard || !focusCard.current) return;
     focusCard.current = false;
@@ -576,21 +469,11 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
     if (toMarker && key) map.current?.querySelector<SVGGElement>(`[data-marker-key="${key}"]`)?.focus();
     else map.current?.focus();
   };
-
   return (
     <div ref={box} className="absolute inset-0 overflow-hidden" style={{ background: colours.sea }}>
-      <svg
-        ref={map}
-        role="group"
-        aria-label={label}
-        aria-describedby={todayDescription ? todayId : undefined}
-        tabIndex={-1}
-        viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
-        preserveAspectRatio="xMidYMid meet"
-        className="absolute inset-0 h-full w-full outline-none"
-        data-step={step}
-        data-view={mapView}
-        // A tap on the open map (not on a marker) puts the card away.
+      <svg ref={map} role="group" aria-label={label} aria-describedby={todayDescription ? todayId : undefined} tabIndex={-1}
+        viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMid meet"
+        className="absolute inset-0 h-full w-full outline-none" data-step={step} data-view={mapView}
         onClick={(event) => {
           if ((event.target as Element).closest("[data-marker]")) return;
           setPreview(null);
@@ -607,17 +490,8 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
             <path d={today.disputed} fill="none" stroke={BORDER} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
             {countryLabels.map(({ name, left, top }) => (
               <text
-                key={name}
-                data-today-country={name}
-                x={view.x + left * view.unit}
-                y={view.y + top * view.unit}
-                textAnchor="middle"
-                fontSize={px(11)}
-                letterSpacing={px(3)}
-                fill="#ffffff"
-                fillOpacity={0.5}
-                className="font-sans uppercase"
-              >
+                key={name} data-today-country={name} x={view.x + left * view.unit} y={view.y + top * view.unit} textAnchor="middle"
+                fontSize={px(11)} letterSpacing={px(3)} fill="#ffffff" fillOpacity={0.5} className="font-sans uppercase">
                 {name}
               </text>
             ))}
@@ -625,27 +499,14 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
               <rect key={key} x={view.x + left * view.unit - px(2.5)} y={view.y + top * view.unit - px(2.5)} width={px(5)} height={px(5)} fill="#e6edf2" fillOpacity={0.8} />
             ))}
             {cityNames.map((name) => (
-              <text
-                key={name.key}
-                data-today-city={name.text}
-                x={view.x + name.x * view.unit}
-                y={view.y + name.y * view.unit}
-                textAnchor={name.anchor}
-                fontSize={px(name.size)}
-                fill="#e6edf2"
-                fillOpacity={0.8}
-                stroke={colours.land}
-                strokeOpacity={0.8}
-                strokeWidth={px(2.5)}
-                paintOrder="stroke"
-                className="font-sans"
-              >
+              <text key={name.key} data-today-city={name.text} x={view.x + name.x * view.unit} y={view.y + name.y * view.unit}
+                textAnchor={name.anchor} fontSize={px(name.size)} fill="#e6edf2" fillOpacity={0.8} stroke={colours.land}
+                strokeOpacity={0.8} strokeWidth={px(2.5)} paintOrder="stroke" className="font-sans">
                 {name.text}
               </text>
             ))}
           </g>
         ) : null}
-        {/* Well-known places around the setting: context, not part of it, so quiet and not interactive. */}
         <g aria-hidden="true" pointerEvents="none" data-nearby>
           {faint.map((name) => {
             const dot = nearbyDots.find(({ place }) => place.id === name.key)!.at;
@@ -653,22 +514,12 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
               <g key={name.key}>
                 <circle cx={view.x + dot.left * view.unit} cy={view.y + dot.top * view.unit} r={px(2.5)} fill={INK} fillOpacity={0.5} />
                 <text
-                  x={view.x + name.x * view.unit}
-                  y={view.y + name.y * view.unit}
-                  textAnchor={name.anchor}
-                  fontSize={px(name.size)}
-                  fill={INK}
-                  fillOpacity={0.6}
-                  stroke={HALO}
-                  strokeOpacity={0.7}
-                  strokeWidth={px(2.5)}
-                  paintOrder="stroke"
-                  className="font-serif"
-                >
+                  x={view.x + name.x * view.unit} y={view.y + name.y * view.unit} textAnchor={name.anchor} fontSize={px(name.size)}
+                  fill={INK} fillOpacity={0.6} stroke={HALO} strokeOpacity={0.7} strokeWidth={px(2.5)}
+                  paintOrder="stroke" className="font-serif">
                   {name.text}
                 </text>
-              </g>
-            );
+              </g>);
           })}
         </g>
         {markers.map((marker) => {
@@ -676,18 +527,12 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
           const debatedNames = marker.entries.filter((entry) => entry.place.debated).map((entry) => entry.place.name);
           const pinNames = marker.entries.filter((entry) => !entry.place.debated).map((entry) => entry.place.name);
           return (
-            <g
-              key={marker.key}
-              data-marker
-              data-marker-key={marker.key}
+            <g key={marker.key} data-marker data-marker-key={marker.key}
               data-rings={debatedNames.length ? debatedNames.join(" · ") : undefined}
               data-pin={debatedNames.length ? undefined : pinNames.join(" · ")}
-              tabIndex={0}
-              role="button"
+              tabIndex={0} role="button"
               aria-label={marker.entries.map(({ place, index }) => markerLabel(place, index)).join("; ")}
-              aria-expanded={marker.key === opened && openedHere}
-              onPointerEnter={() => hover(marker.key)}
-              onPointerLeave={leave}
+              aria-expanded={marker.key === opened && openedHere} onPointerEnter={() => hover(marker.key)} onPointerLeave={leave}
               onFocus={() => {
                 focused.current = marker.key;
                 setKeyFocus(marker.key);
@@ -704,90 +549,49 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
                 event.preventDefault();
                 open(marker.key, true);
               }}
-              className="cursor-pointer outline-none"
-            >
+              className="cursor-pointer outline-none">
               {marker.radius > 0 ? (
-                <circle
-                  cx={marker.x}
-                  cy={marker.y}
-                  r={px(marker.radius)}
-                  fill={GOLD}
-                  fillOpacity={on ? 0.45 : marker.favoured ? 0.26 : 0.12}
-                  stroke={on ? INK : GOLD}
-                  strokeOpacity={on || marker.favoured ? 1 : 0.6}
-                  strokeWidth={px(on ? 2 : 1.2)}
-                />
+                <circle cx={marker.x} cy={marker.y} r={px(marker.radius)} fill={GOLD}
+                  fillOpacity={on ? 0.45 : marker.favoured ? 0.26 : 0.12} stroke={on ? INK : GOLD}
+                  strokeOpacity={on || marker.favoured ? 1 : 0.6} strokeWidth={px(on ? 2 : 1.2)} />
               ) : (
-                // A wider target than the dot, for a finger.
                 <circle cx={marker.x} cy={marker.y} r={px(14)} fill="transparent" />
               )}
               {marker.pinned ? <circle cx={marker.x} cy={marker.y} r={px(on ? 6.5 : 5)} fill={INK} stroke={SEA} strokeWidth={px(1.5)} /> : null}
-            </g>
-          );
+            </g>);
         })}
-        {/* Names over every marker, each with a dark edge, so no ring crosses one. A name answers the pointer as its marker. */}
         <g aria-hidden="true" className="cursor-pointer font-serif" fill={INK} stroke={HALO} strokeOpacity={0.85} strokeLinejoin="round" paintOrder="stroke">
           {names.map((name) => (
             <text
-              key={name.key}
-              data-marker
-              x={view.x + name.x * view.unit}
-              y={view.y + name.y * view.unit}
-              textAnchor={name.anchor}
-              fontSize={px(name.size)}
-              strokeWidth={px(3)}
-              onPointerEnter={() => hover(name.key)}
-              onPointerLeave={leave}
-              onClick={() => open(name.key)}
-            >
+              key={name.key} data-marker x={view.x + name.x * view.unit} y={view.y + name.y * view.unit} textAnchor={name.anchor}
+              fontSize={px(name.size)} strokeWidth={px(3)} onPointerEnter={() => hover(name.key)} onPointerLeave={leave}
+              onClick={() => open(name.key)}>
               {name.text}
             </text>
           ))}
         </g>
         {regions.map(({ place, left, top }) => (
-          <text
-            key={place.id}
-            data-region={place.name}
-            role="img"
-            aria-label={place.name}
-            pointerEvents="none"
-            x={view.x + left * view.unit}
-            y={view.y + top * view.unit}
-            textAnchor="middle"
-            fontSize={px(17)}
-            letterSpacing={px(5)}
-            fill={INK}
-            fillOpacity={0.7}
-            stroke={HALO}
-            strokeOpacity={0.6}
-            strokeWidth={px(3)}
-            paintOrder="stroke"
-            className="font-serif uppercase"
-          >
+          <text key={place.id} data-region={place.name} role="img" aria-label={place.name} pointerEvents="none"
+            x={view.x + left * view.unit} y={view.y + top * view.unit} textAnchor="middle" fontSize={px(17)} letterSpacing={px(5)}
+            fill={INK} fillOpacity={0.7} stroke={HALO} strokeOpacity={0.6} strokeWidth={px(3)}
+            paintOrder="stroke" className="font-serif uppercase">
             {place.name}
           </text>
         ))}
       </svg>
-
       {/*
         The zoom steps, named, and Then · Today, under the Visibible name. On a computer they share a row with the close
         button, and Then · Today wraps under the steps where that row is too narrow; on a phone the close button sits
         level with the name instead, so the steps and Then · Today keep one row. A phone with Ask open leaves the map a
         thin strip, so they go.
       */}
-      <div
-        ref={leftControls}
-        inert={size.squeezed || undefined}
+      <div ref={leftControls} inert={size.squeezed || undefined}
         className={`absolute left-3 top-[4.75rem] flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 md:left-6 md:top-[5.5rem] md:max-w-[calc(100%-6rem)] max-md:[main:has([data-ask-page])_&]:hidden phone-land:[main:has([data-ask-page])_&]:flex ${size.squeezed ? "invisible" : ""}`}
       >
       <div role="group" aria-label="Zoom" className="flex items-center gap-2">
         <div className="liquid-glass flex h-9 items-center overflow-hidden rounded-full p-0.5">
           {ZOOM_STEPS.map((candidate) => (
-            <button
-              key={candidate}
-              type="button"
-              aria-pressed={candidate === step}
-              disabled={!usable[candidate]}
+            <button key={candidate} type="button" aria-pressed={candidate === step} disabled={!usable[candidate]}
               onClick={() => zoomTo(candidate)}
               className="h-8 rounded-full px-2.5 text-[11px] text-white/75 transition-colors hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:opacity-35 disabled:hover:text-white/75 aria-pressed:bg-[#f3e6c8] aria-pressed:text-[#1b1a18] md:px-3 md:text-xs"
             >
@@ -796,20 +600,12 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
           ))}
         </div>
         <div className={`liquid-glass h-9 items-center overflow-hidden rounded-full ${compact ? "hidden" : "flex"}`}>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            disabled={!wider}
-            onClick={() => wider && zoomTo(wider)}
+          <button type="button" aria-label="Zoom out" disabled={!wider} onClick={() => wider && zoomTo(wider)}
             className="grid h-9 w-9 place-items-center text-white/90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:opacity-35"
           >
             <Minus size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            disabled={!closer}
-            onClick={() => closer && zoomTo(closer)}
+          <button type="button" aria-label="Zoom in" disabled={!closer} onClick={() => closer && zoomTo(closer)}
             className="grid h-9 w-9 place-items-center border-l border-white/15 text-white/90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:opacity-35"
           >
             <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -818,11 +614,7 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
       </div>
       <div role="group" aria-label="Map" className="liquid-glass flex h-9 items-center overflow-hidden rounded-full p-0.5">
         {VIEWS.map((candidate) => (
-          <button
-            key={candidate}
-            type="button"
-            aria-pressed={candidate === mapView}
-            onClick={() => showView(candidate)}
+          <button key={candidate} type="button" aria-pressed={candidate === mapView} onClick={() => showView(candidate)}
             className="h-8 rounded-full px-2.5 text-[11px] text-white/75 transition-colors hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-pressed:bg-[#f3e6c8] aria-pressed:text-[#1b1a18] md:px-3 md:text-xs"
           >
             {VIEW_NAMES[candidate]}
@@ -830,24 +622,16 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
         ))}
       </div>
       </div>
-
       <div ref={controls} className="absolute right-3 top-6 flex items-center gap-2 md:right-6 md:top-[5.5rem]">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close the map"
+        <button type="button" onClick={onClose} aria-label="Close the map"
           className="liquid-glass grid size-9 place-items-center rounded-full text-white/90 focus-visible:outline-2 focus-visible:outline-white"
         >
           <X size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
-
-      {/* Above the dock on a computer, which floats over the bottom of the picture area. */}
       <div ref={footer} className="absolute inset-x-3 bottom-3 flex items-end gap-3 md:inset-x-6 md:bottom-28 short:bottom-[4.75rem]">
         {picture}
-        {/* A long note (many places, beside the picture) scrolls rather than take the controls' room. */}
-        <p
-          style={{ maxHeight: size.noteCap ?? Math.round(size.height * 0.3) }}
+        <p style={{ maxHeight: size.noteCap ?? Math.round(size.height * 0.3) }}
           className="min-w-0 flex-1 overflow-y-auto rounded-xl border border-white/10 bg-black/75 px-3 py-2 text-[11px] leading-snug text-white/85 backdrop-blur-md md:max-w-xl md:text-xs"
         >
           {/* A phone with Ask open leaves the map a thin strip: the note keeps only its credit there. */}
@@ -870,31 +654,15 @@ export default function PlaceMapView({ setting, reference, here, onClose, onExpl
           {todayDescription}
         </p>
       ) : null}
-      {/* Where the view sits in the Bible world, on a computer. */}
       {locatorBox ? <Locator at={locatorBox} world={frames.world} view={view} colours={colours} /> : null}
-
       {lit ? (
-        <MarkerCard
-          key={lit.key}
-          cardRef={cardRef}
-          entries={lit.entries}
-          at={toScreen(lit.x, lit.y)}
-          // Clear of the ring's edge (or the pin), whichever side the card goes.
-          gap={Math.max(lit.radius, 6) + 10}
-          box={size}
-          opened={usableCard}
-          here={here}
-          reference={reference}
-          onClose={() => closeCard(false)}
-          onEscape={() => closeCard(true)}
-          onExplore={onExplore}
-        />
+        <MarkerCard key={lit.key} cardRef={cardRef} entries={lit.entries} at={toScreen(lit.x, lit.y)}
+          gap={Math.max(lit.radius, 6) + 10} box={size} opened={usableCard} here={here} reference={reference}
+          onClose={() => closeCard(false)} onEscape={() => closeCard(true)} onExplore={onExplore} />
       ) : null}
-    </div>
-  );
+    </div>);
 }
 
-/** A small map of the Bible world with the part the view shows marked on it. */
 function Locator({ at, world, view, colours }: { at: Box; world: MapFrame; view: { x: number; y: number; width: number; height: number }; colours: (typeof PALETTE)[MapView] }) {
   // The view's rectangle, kept inside the small map and never too small to see.
   const least = world.width / 40;
@@ -903,23 +671,18 @@ function Locator({ at, world, view, colours }: { at: Box; world: MapFrame; view:
   const width = Math.max(least, Math.min(view.x + view.width, world.x + world.width) - left);
   const height = Math.max(least, Math.min(view.y + view.height, world.y + world.height) - top);
   return (
-    <svg
-      aria-hidden="true"
-      data-locator
+    <svg aria-hidden="true" data-locator
       viewBox={`${world.x} ${world.y} ${world.width} ${world.height}`}
       // The whole frame, so the view's rectangle is always in sight (Rome, at Acts 28, is at its far edge).
       preserveAspectRatio="xMidYMid meet"
       className="absolute hidden overflow-hidden rounded-lg border-2 border-white/60 shadow-[0_10px_30px_rgba(0,0,0,0.6)] md:block"
-      style={{ background: colours.sea, left: at.left, top: at.top, width: at.right - at.left, height: at.bottom - at.top }}
-    >
+      style={{ background: colours.sea, left: at.left, top: at.top, width: at.right - at.left, height: at.bottom - at.top }}>
       <path d={outline.land} fill={colours.land} fillRule="evenodd" stroke={colours.coast} strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
       <path d={outline.lakes} fill={colours.sea} />
       <rect x={left} y={top} width={width} height={height} fill={GOLD} fillOpacity={0.25} stroke={GOLD} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
+    </svg>);
 }
 
-/** What a marker is, said once for a screen reader and shown in its card. */
 function markerLabel(place: SettingPlace, index: number): string {
   const site = place.sites[index];
   if (!place.debated) return site.name === place.name ? place.name : `${place.name}, ${atSite(site.name)}`;

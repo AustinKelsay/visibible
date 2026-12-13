@@ -32,7 +32,7 @@
  * every set's pairs into shared blind chunks; `unpool` returns each scorer's verdicts to the sets for
  * `evals:consistency report`.
  *
- * Paid runs read OPENROUTER_API_KEY, and snapshots NEXT_PUBLIC_CONVEX_URL and CONVEX_SERVER_SECRET, from the private
+ * Live image evaluations use only the verified Ultra evaluation key. Snapshots read NEXT_PUBLIC_CONVEX_URL and CONVEX_SERVER_SECRET from the private
  * env file named by VISIBIBLE_EVAL_ENV_FILE.
  */
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -51,10 +51,10 @@ import {
   drawFraction, evaluateSuiteGate, expectedHoldoutKeys, faultsFor, loadFaults, loadSuiteConfig, operatorFileSchema, scoreFileSchema, settleScores, suiteCases, summarizeBy,
   type JudgedItem, type ScoreFile, type SuiteCase,
 } from "@/lib/image-evals/suite";
-import { createLedger, GEMINI_BATCH_DISCOUNT, geminiUsageUsd, modelPricing, requestCeilingUsd, scrubForLog, type LedgerState, type ModelPricing } from "@/lib/image-evals/suite-run";
+import { createLedger, GEMINI_BATCH_DISCOUNT, geminiUsageUsd, googleImagePricing, requestCeilingUsd, scrubForLog, type LedgerState, type ModelPricing } from "@/lib/image-evals/suite-run";
 import { imageCapabilities } from "@/lib/image-catalog";
-import { createOfflineOpenRouter } from "@/lib/image-evals/suite-offline";
-import { createGeminiEvalImageProvider, createOpenRouterEvalImageProvider, geminiGenerateUrl } from "@/lib/image-evals/adapters";
+import { TINY_PNG } from "@/lib/image-evals/suite-offline";
+import { createGeminiEvalImageProvider, geminiGenerateUrl } from "@/lib/image-evals/adapters";
 import {
   buildGeminiBatchLine, deleteGeminiFile, GEMINI_SAFETY_REASONS, geminiBatchJobBoundUsd,
   isGeminiBatchSucceeded, parseGeminiBatchOutputLine, pollGeminiBatch, streamGeminiFileLines, submitGeminiBatch, uploadGeminiFile,
@@ -77,7 +77,7 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   execute: { type: "boolean", default: false }, offline: { type: "boolean", default: false }, resume: { type: "boolean", default: false },
   baseline: { type: "string" }, "baseline-images": { type: "string" }, "baseline-arm": { type: "string", default: "lean" }, batches: { type: "string", default: "1" },
   scores: { type: "string" }, operator: { type: "string" }, out: { type: "string" }, concurrency: { type: "string", default: String(DEFAULT_CONCURRENCY) },
-  cases: { type: "string" }, styles: { type: "string" }, provider: { type: "string", default: "openrouter" },
+  cases: { type: "string" }, styles: { type: "string" }, provider: { type: "string", default: "gemini" },
 } });
 const command = positionals[0];
 const sha256 = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
@@ -94,7 +94,6 @@ const allCases = loadEvalCases(readJson(path.join(root, "evals/images/cases.json
 const RESERVE = { text: 0, image: 0.08, check: 0 };
 /** Output image tokens at 1K, measured, for models the image catalog does not list; a model in neither cannot be bounded and is refused. */
 const IMAGE_TOKENS_1K: Record<string, number> = { "google/gemini-nano-banana-2.1": 1120 };
-const PRODUCTION_HEADROOM_USD = 5;
 const SOURCES = ["src/lib/engine/lean.ts", "src/lib/engine/lean-assemble.ts", "src/lib/engine/prompt.ts", "src/lib/engine/depiction.ts", "src/lib/engine/work-inputs.ts", "src/lib/image-evals/adapters.ts",
   "src/lib/image-evals/gemini-batch.ts", "src/lib/image-evals/suite-run.ts", "scripts/evals/lean.mts", "evals/images/suite.json", "evals/images/cases.json", "evals/images/faults.json"];
 
@@ -313,7 +312,7 @@ async function run() {
   // cap after the earlier parts' measured and uncertain spend, and writes numbered ledger files beside the first.
   const useGemini = values.provider === "gemini";
   const useGeminiBatch = values.provider === "gemini-batch";
-  assert.ok(values.provider === "openrouter" || useGemini || useGeminiBatch, `--provider must be openrouter, gemini or gemini-batch (got ${values.provider})`);
+  assert.ok(useGemini || useGeminiBatch, `--provider must be gemini or gemini-batch (got ${values.provider})`);
   const parts = ["", "-2", "-3", "-4"];
   let part = "";
   let capUsd = p.evaluation.capUsd;
@@ -336,8 +335,15 @@ async function run() {
   let apiKey = "offline-rehearsal";
   let fetchImpl: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init);
   let pricing: ModelPricing | undefined;
-  if (values.offline) fetchImpl = createOfflineOpenRouter().fetch;
-  else {
+  if (values.offline) {
+    // The real Gemini adapter still builds the request. Only the response is synthetic.
+    fetchImpl = async url => {
+      assert.equal(url, geminiGenerateUrl(p.image.model));
+      return Response.json({
+        responseId: "offline", candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: TINY_PNG } }] } }],
+      });
+    };
+  } else {
     if (!attachBatchFile) {
       for (const name of [`run-started${part}.json`, `ledger${part}.json`, ...(part ? [] : ["results.ndjson"])]) assert.ok(!existsSync(path.join(runDir, name)), `One-shot artifact exists: ${name}`);
       const grant = readJson(path.join(runDir, "funding.json")) as { authorization: string; operationCapUsd: number };
@@ -345,29 +351,16 @@ async function run() {
       assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: root, encoding: "utf8" }).trim(), "", "Commit the plan, funding and code before calls");
     }
     const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-    const env = process.env.VISIBIBLE_EVAL_ENV_FILE ? parseEnv(readFileSync(process.env.VISIBIBLE_EVAL_ENV_FILE, "utf8")) : {};
-    const catalog = (await (await fetch("https://openrouter.ai/api/v1/models")).json()).data as Array<{ id: string } & Parameters<typeof modelPricing>[0]>;
-    pricing = modelPricing(catalog.find((m) => m.id === p.image.model));
+    pricing = googleImagePricing(p.image.model);
     assert.ok(pricing && pricing.imageOutput !== null && (imageCapabilities(p.image.model)?.outputTokens["1K"] ?? IMAGE_TOKENS_1K[p.image.model]),
       `${p.image.model} has no catalog price or known image size, so its calls cannot be bounded`);
-    if (useGemini || useGeminiBatch) {
-      const defaultKeyFile = path.join(os.homedir(), ".config/fragment/secrets/gemini-eval-key");
-      apiKey = (env.GEMINI_API_KEY ?? process.env.GEMINI_API_KEY ?? (existsSync(defaultKeyFile) ? readFileSync(defaultKeyFile, "utf8") : "")).trim();
-      assert.ok(apiKey, "GEMINI_API_KEY is missing (set in VISIBIBLE_EVAL_ENV_FILE, env, or ~/.config/fragment/secrets/gemini-eval-key)");
-      if (!attachBatchFile) {
-        const grant = readJson(path.join(runDir, "funding.json")) as { authorization: string; operationCapUsd: number };
-        saveOnce(path.join(runDir, `run-started${part}.json`), { at: new Date().toISOString(), provider: values.provider, commit, grant, capUsd,
-          sources: Object.fromEntries(SOURCES.map((f) => [f, sha256(readFileSync(path.join(root, f)))])) });
-      }
-    } else {
+    // Do not pick up an unrelated pay-as-you-go project from the shell or the app's environment.
+    const keyFile = path.join(os.homedir(), ".config/fragment/secrets/gemini-eval-key");
+    apiKey = readFileSync(keyFile, "utf8").trim();
+    assert.ok(apiKey, "The Google AI Ultra evaluation key is missing");
+    if (!attachBatchFile) {
       const grant = readJson(path.join(runDir, "funding.json")) as { authorization: string; operationCapUsd: number };
-      apiKey = env.OPENROUTER_API_KEY!; assert.ok(apiKey, "OPENROUTER_API_KEY is missing from the eval env file");
-      const credits = (await (await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${apiKey}` } })).json()).data;
-      const balanceUsd = credits.total_credits - credits.total_usage;
-      assert.ok(balanceUsd >= capUsd + PRODUCTION_HEADROOM_USD, `The account holds $${balanceUsd.toFixed(2)}; this run needs $${capUsd} plus $${PRODUCTION_HEADROOM_USD} for readers`);
-      const key = (await (await fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: `Bearer ${apiKey}` } })).json()).data;
-      assert.ok(key.limit_remaining === null || key.limit_remaining >= capUsd + 1, `The key has $${key.limit_remaining} of its limit left; this run needs $${capUsd} plus $1`);
-      saveOnce(path.join(runDir, `run-started${part}.json`), { at: new Date().toISOString(), provider: "openrouter", commit, grant, capUsd, balanceUsd, keyLimitRemaining: key.limit_remaining,
+      saveOnce(path.join(runDir, `run-started${part}.json`), { at: new Date().toISOString(), provider: values.provider, commit, grant, capUsd,
         sources: Object.fromEntries(SOURCES.map((f) => [f, sha256(readFileSync(path.join(root, f)))])) });
     }
   }
@@ -607,18 +600,13 @@ async function run() {
     const body = await response.text();
     try {
       const payload = JSON.parse(body) as {
-        choices?: Array<{ finish_reason?: string }>; usage?: { cost?: number };
         promptFeedback?: { blockReason?: string };
         candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ inlineData?: { data?: string } }> } }>;
       };
-      if (useGemini) {
-        const hasImage = (payload.candidates ?? []).some((c) => c.content?.parts?.some((pt) => Boolean(pt?.inlineData?.data)));
-        const reason = payload.promptFeedback?.blockReason ?? payload.candidates?.[0]?.finishReason ?? "";
-        if (!hasImage && GEMINI_SAFETY_REASONS.test(reason))
-          return new Response(JSON.stringify({ error: { message: "flagged: provider content filter", provider: payload } }), { status: 403, headers: { "Content-Type": "application/json" } });
-      } else if (payload.choices?.[0]?.finish_reason === "content_filter" && !payload.usage?.cost) {
+      const hasImage = (payload.candidates ?? []).some((c) => c.content?.parts?.some((pt) => Boolean(pt?.inlineData?.data)));
+      const reason = payload.promptFeedback?.blockReason ?? payload.candidates?.[0]?.finishReason ?? "";
+      if (!hasImage && GEMINI_SAFETY_REASONS.test(reason))
         return new Response(JSON.stringify({ error: { message: "flagged: provider content filter", provider: payload } }), { status: 403, headers: { "Content-Type": "application/json" } });
-      }
     } catch { /* a non-JSON body is the ledger's to judge */ }
     return new Response(body, { status: response.status, headers: response.headers });
   };
@@ -629,8 +617,8 @@ async function run() {
     return text === null ? null : text + (imageCapabilities(p.image.model)?.outputTokens["1K"] ?? IMAGE_TOKENS_1K[p.image.model]) * pricing!.imageOutput!;
   } : undefined;
   const ledger = createLedger({ capUsd, reserves: p.evaluation.reserves, limits: p.evaluation.limits, fetch: filtered, ceiling,
-    url: useGemini && !values.offline ? geminiGenerateUrl(p.image.model) : undefined,
-    extractCost: useGemini && !values.offline ? (payload) => geminiUsageUsd(payload, pricing!) : undefined,
+    url: geminiGenerateUrl(p.image.model),
+    extractCost: values.offline ? () => 0 : (payload) => geminiUsageUsd(payload, pricing!),
     save: (state) => writeFileSync(path.join(outDir, `ledger${part}.json`), `${JSON.stringify(state, null, 2)}\n`),
     log: (entry) => appendFileSync(path.join(outDir, `provider${part}.ndjson`), `${JSON.stringify(entry)}\n`),
     scrub: (value) => scrubForLog(value, apiKey, sha256) });
@@ -657,9 +645,9 @@ async function run() {
       if (!rendering.ok) { record({ ...base, outcome: "refused", stage: "lean", reason: rendering.reason, message: rendering.message }); return; }
       assert.equal(rendering.momentId, sc.momentId, `${key}: the snapshot names another moment`);
       const references = rendering.sentReferences.map((r) => ({ bytes: r.bytes, mimeType: "image/jpeg" }));
-      const provider = useGemini && !values.offline
-        ? createGeminiEvalImageProvider({ apiKey, pricing, timeoutMs: 180_000, fetch: ledger.fetchFor("image", () => key) })
-        : createOpenRouterEvalImageProvider({ apiKey, timeoutMs: 180_000, fetch: ledger.fetchFor("image", () => key) });
+      const provider = createGeminiEvalImageProvider({
+        apiKey, pricing, timeoutMs: 180_000, fetch: ledger.fetchFor("image", () => key),
+      });
       const image = await provider.generate({ label: key, prompt: rendering.prompt, model: p.image.model, aspectRatio: p.image.aspectRatio, resolution: p.image.resolution, references });
       const extension = image.mimeType === "image/jpeg" ? "jpg" : image.mimeType.split("/")[1] ?? "png";
       const file = path.join(imageDir, `${key.replaceAll("/", "__")}__a1.${extension}`);

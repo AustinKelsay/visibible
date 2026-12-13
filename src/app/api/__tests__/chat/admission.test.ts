@@ -178,7 +178,7 @@ vi.mock("@/lib/chat-models", () => ({
 const chapterLookup = vi.fn();
 vi.mock("@/lib/scripture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scripture")>()),
-  getChapter: (...args: unknown[]) => chapterLookup(...args),
+  readChapter: (...args: unknown[]) => chapterLookup(...args),
 }));
 
 const { POST } = await import("../../chat/route");

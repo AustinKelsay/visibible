@@ -1,8 +1,7 @@
 "use client";
-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useGuestSession } from "@/context/guest-session-context";
-import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "./csrf-constants";
+import { CSRF_HEADER_NAME, readCsrfToken } from "./csrf-constants";
 
 /** A failed sign-in is tried again after this long, doubling each time it fails again, up to the cap (#574). */
 const RETRY_FIRST_MS = 5_000;
@@ -10,18 +9,13 @@ const RETRY_MAX_MS = 60_000;
 /** How long a return holds a waiting retry back for its session refresh, at most (#574). */
 const FOCUS_HOLD_MS = 10_000;
 
-/**
- * Exchanges the session cookie for a Convex bearer token; null when none comes back. `sessionEnded` marks a 401: the
- * session has expired or is gone, which no retry can change (#580).
- */
+// Exchanges the session cookie for a Convex bearer token; null when none comes back. `sessionEnded` marks a 401: the session
+// has expired or is gone, which no retry can change (#580).
 async function requestGuestToken(): Promise<{ token: string | null; sessionEnded: boolean }> {
   try {
-    const csrf = document.cookie.split("; ").find((part) =>
-      part.startsWith(`${CSRF_COOKIE_NAME}=`))?.slice(CSRF_COOKIE_NAME.length + 1);
     const response = await fetch("/api/convex-token", {
-      signal: AbortSignal.timeout(10_000),
-      method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: { [CSRF_HEADER_NAME]: csrf ?? "" },
+      signal: AbortSignal.timeout(10_000), method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { [CSRF_HEADER_NAME]: readCsrfToken() ?? "" },
     });
     if (!response.ok) return { token: null, sessionEnded: response.status === 401 };
     const result = await response.json();
@@ -31,7 +25,6 @@ async function requestGuestToken(): Promise<{ token: string | null; sessionEnded
   }
 }
 
-/** Convex owns token refresh scheduling. No bearer token is persisted. */
 export function useGuestAuth() {
   const { sid, isLoading, refetch } = useGuestSession();
   const [connectionEpoch, setConnectionEpoch] = useState(0);
@@ -40,18 +33,13 @@ export function useGuestAuth() {
   // session is tried again when the reader returns, and on a timer that backs off while it keeps failing (#574).
   // A healthy sign-in sends nothing extra.
   const failure = useRef({
-    /** Failed sign-ins in a row, which set the timer's delay. */
     count: 0,
-    /** The last sign-in failed and no retry has started since. */
     waiting: false,
-    /**
-     * The last failed sign-in was a 401: the session has ended, so only a return retries it, once its refresh settles.
-     * It holds through that retry until a success, another kind of failure, or a session change (#580).
-     */
+    // The last failed sign-in was a 401: the session has ended, so only a return retries it, once its refresh settles. It
+    // holds through that retry until a success, another kind of failure, or a session change (#580).
     ended: false,
     /** A return already holds the waiting retry back; later returns keep its deadline. */
-    held: false,
-    timer: null as ReturnType<typeof setTimeout> | null,
+    held: false, timer: null as ReturnType<typeof setTimeout> | null,
   });
   /** The attempt a reply must belong to for its outcome to count; -1 while a new attempt is being applied. */
   const latestEpoch = useRef(connectionEpoch);
@@ -74,10 +62,8 @@ export function useGuestAuth() {
   }, [startNewSignIn]);
   /** Counts returns: only the latest return's session refresh releases a held retry. */
   const returns = useRef(0);
-  /**
-   * Counts the latest return's settled session refreshes, so a 401 can tell a return renewed the session while it was
-   * on its way (#580).
-   */
+  // Counts the latest return's settled session refreshes, so a 401 can tell a return renewed the session while it was on its
+  // way (#580).
   const refreshes = useRef(0);
   useEffect(() => {
     // Focus is user activity: renew the HTTP session/CSRF cookie normally. A failed sign-in is retried after that,
@@ -115,7 +101,6 @@ export function useGuestAuth() {
     const state = failure.current;
     return () => {
       latestSid.current = null;
-      // Another session, or none: the old one's failures and retry go with it.
       clearRetryTimer();
       state.count = 0;
       state.waiting = false;

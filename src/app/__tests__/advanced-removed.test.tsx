@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { useQuery } from "convex/react";
 import { answerPictureRead } from "./fake-picture-reads";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import VersePage from "./verse-fixture";
 import { clearBibleApiCache } from "@/lib/bible-api";
 import { PreferencesProvider } from "@/context/preferences-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/chat-models";
@@ -33,11 +33,11 @@ const session = {
   showWelcome: vi.fn(),
 };
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => "web" }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/john/1/5",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
@@ -99,6 +99,7 @@ const flush = (ms = 0) => act(async () => { await new Promise((resolve) => setTi
 async function openVerse(book = "john", chapter = "1", verse = "6") {
   const page = await VersePage(params(book, chapter, verse));
   await act(async () => { root.render(<PreferencesProvider>{page}</PreferencesProvider>); });
+  await act(async () => { await vi.dynamicImportSettled(); });
   // The stored settings load just after the first render.
   await flush();
   await flush();
@@ -212,6 +213,7 @@ describe("the reader without Advanced", () => {
   it("opens Contents and moves to a verse from it", async () => {
     await openVerse("john", "1", "5");
     await click(button("John 1:5, Contents"));
+    await act(async () => { await vi.dynamicImportSettled(); });
     const contents = container.querySelector<HTMLElement>('[role="dialog"][aria-label="Contents"]')!;
     expect(contents).not.toBeNull();
     const tile = contents.querySelector<HTMLAnchorElement>('a[aria-label="Verse 9, not painted yet"]')!;
@@ -222,6 +224,7 @@ describe("the reader without Advanced", () => {
   it("opens Look and changes the text size", async () => {
     await openVerse("john", "1", "5");
     await click(container.querySelector<HTMLButtonElement>('nav[aria-label="Turn the page"] button[aria-label="Look"]')!);
+    await act(async () => { await vi.dynamicImportSettled(); });
     const look = container.querySelector<HTMLElement>('[role="dialog"][aria-label="Look"]')!;
     expect(look).not.toBeNull();
     const large = [...look.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((input) => /large/i.test(input.getAttribute("aria-label") ?? input.closest("label")?.textContent ?? ""))!;

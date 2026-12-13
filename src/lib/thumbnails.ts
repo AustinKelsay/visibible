@@ -1,11 +1,4 @@
-/**
- * Thumbnails (#444): the small copy of a saved picture that walls of pictures and previews load instead of the full
- * painting. New pictures get one in the request that saves them (src/lib/engine/generation.ts); older pictures get
- * one from the owner's backfill (scripts/thumbnails/backfill.mts), which runs here.
- *
- * Resizing uses sharp, which the image route already loads to convert reference sheets. sharp ships prebuilt
- * binaries as optional platform packages and runs no install script, so it works with `ignore-scripts`.
- */
+// Thumbnails (#444): the small copy of a saved picture that walls of pictures and previews load instead of the full painting.
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 
@@ -13,14 +6,11 @@ import { api } from "../../convex/_generated/api";
 export const THUMBNAIL_SHORT_EDGE = 384;
 const THUMBNAIL_QUALITY = 70;
 
-/** A WebP data URL of the picture scaled so its shorter side is at most THUMBNAIL_SHORT_EDGE. Throws on unreadable bytes. */
 export async function makeThumbnail(picture: Uint8Array): Promise<string> {
   const sharp = (await import("sharp")).default;
-  const bytes = await sharp(Buffer.from(picture))
-    .rotate()
+  const bytes = await sharp(Buffer.from(picture)).rotate()
     .resize({ width: THUMBNAIL_SHORT_EDGE, height: THUMBNAIL_SHORT_EDGE, fit: "outside", withoutEnlargement: true })
-    .webp({ quality: THUMBNAIL_QUALITY })
-    .toBuffer();
+    .webp({ quality: THUMBNAIL_QUALITY }).toBuffer();
   return `data:image/webp;base64,${bytes.toString("base64")}`;
 }
 
@@ -30,41 +20,22 @@ export type BackfillClient = {
   action<A extends FunctionReference<"action">>(fn: A, args: FunctionArgs<A>): Promise<FunctionReturnType<A>>;
 };
 
-export type BackfillOptions = {
-  dryRun: boolean;
-  /** Stop after this many pictures have been given a thumbnail. */
-  limit?: number;
-  /** Checked between pictures; true stops the run, keeping what it made. */
-  stopRequested?: () => boolean;
-};
-
+export type BackfillOptions = { dryRun: boolean; limit?: number; stopRequested?: () => boolean; };
 export type BackfillDeps = {
-  client: BackfillClient;
-  serverSecret: string;
-  /** The full picture's bytes from its address. */
-  fetchPicture: (url: string) => Promise<Uint8Array>;
-  makeThumbnail?: (picture: Uint8Array) => Promise<string>;
-  log: (line: string) => void;
+  client: BackfillClient; serverSecret: string; fetchPicture: (url: string) => Promise<Uint8Array>;
+  makeThumbnail?: (picture: Uint8Array) => Promise<string>; log: (line: string) => void;
 };
 
 export type BackfillReport = {
-  dryRun: boolean;
-  /** Pictures without a thumbnail that this run looked at. */
-  found: number;
-  attached: number;
-  /** Pictures another run gave a thumbnail first. */
-  already: number;
+  dryRun: boolean; found: number; attached: number; already: number;
   failed: Array<{ id: string; verseId: string; reason: string }>;
   stop: "complete" | "limit" | "interrupted";
 };
 
 const PAGE_SIZE = 50;
 
-/**
- * Give every saved picture without a thumbnail one. Resumable and safe to repeat: each run reads only pictures that
- * still lack a thumbnail, and attaching keeps a thumbnail a picture already has. A dry run reads the same list and
- * changes nothing. A picture that cannot be read or resized is reported and left for a later run.
- */
+// Give every saved picture without a thumbnail one. A picture that cannot be read or resized is reported and left for a later
+// run.
 export async function runThumbnailBackfill(options: BackfillOptions, deps: BackfillDeps): Promise<BackfillReport> {
   const resize = deps.makeThumbnail ?? makeThumbnail;
   const report: BackfillReport = { dryRun: options.dryRun, found: 0, attached: 0, already: 0, failed: [], stop: "complete" };

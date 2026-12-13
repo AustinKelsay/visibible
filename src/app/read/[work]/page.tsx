@@ -7,7 +7,6 @@ import { bookForPage, readerPath } from "@/lib/works/reader-pages";
 import { findProseWork } from "@/lib/works/catalog";
 
 export const dynamic = "force-dynamic";
-
 type ContentsPageProps = { params: Promise<{ work: string }> };
 
 export async function generateMetadata({ params }: ContentsPageProps): Promise<Metadata> {
@@ -36,8 +35,7 @@ export default async function ContentsPage({ params }: ContentsPageProps) {
         <p className="mt-1 text-[var(--muted)]">{book.work.author}</p>
         {ownerPreview ? <p className="mt-3 text-xs text-[var(--muted)]">Owner preview: readers cannot open this book yet.</p> : null}
         {first ? (
-          <Link
-            href={readerPath(book.work.id, first.id)}
+          <Link href={readerPath(book.work.id, first.id)}
             className="mt-6 inline-flex min-h-[44px] items-center rounded-[var(--radius-md)] bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
           >
             Start reading
@@ -57,6 +55,5 @@ export default async function ContentsPage({ params }: ContentsPageProps) {
         <p className="mt-8 text-xs text-[var(--muted)]">{book.credit}</p>
       </main>
       <Footer />
-    </div>
-  );
+    </div>);
 }

@@ -43,15 +43,22 @@ describe("reader capture plan", () => {
   });
 
   describe("finding a browser", () => {
-    const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+    const chrome = "/usr/bin/google-chrome";
     const cached = (n: number) =>
-      `/Users/me/Library/Caches/ms-playwright/chromium-${n}/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
+      `/Users/me/.cache/ms-playwright/chromium-${n}/chrome-linux64/chrome`;
     const machine = (files: string[]) => ({
-      platform: "darwin" as const,
+      platform: "linux" as const,
       home: "/Users/me",
       exists: (file: string) => files.includes(file),
       list: (dir: string) =>
-        dir === "/Users/me/Library/Caches/ms-playwright" ? ["chromium-1200", "chromium-1248", "chromium_headless_shell-1248", "ffmpeg-1011"] : [],
+        dir === "/Users/me/.cache/ms-playwright" ? ["chromium-1200", "chromium-1248", "chromium_headless_shell-1248", "ffmpeg-1011"] : [],
+    });
+
+    it("uses only Ardia on macOS even if an alternate executable is configured", () => {
+      const ardia = "/Applications/Ardia.app/Contents/MacOS/Ardia";
+      const env = { CAPTURE_BROWSER: "/opt/alternate" };
+      expect(findBrowser({ ...machine([ardia, "/opt/alternate"]), platform: "darwin", env })).toBe(ardia);
+      expect(() => findBrowser({ ...machine(["/opt/alternate"]), platform: "darwin", env })).toThrow(/Ardia/);
     });
 
     it("uses the browser named in CAPTURE_BROWSER first", () => {

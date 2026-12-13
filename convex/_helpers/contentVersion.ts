@@ -1,11 +1,6 @@
-/**
- * Content-hash versions for analysis records (#168).
- *
- * A version identifies a record's payload, not the time it was written: two writes of the same
- * payload get the same version, so dependents can name exactly which input they used. The hash
- * is FNV-1a over canonical JSON (object keys sorted), computed with four seeds for a 128-bit
- * identity. It is an identity, not a security primitive.
- */
+// Content-hash versions for analysis records (#168). A version identifies a record's payload, not the time it was written: two
+// writes of the same payload get the same version, so dependents can name exactly which input they used. It is an identity,
+// not a security primitive.
 
 function canonical(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";

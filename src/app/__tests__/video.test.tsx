@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "convex/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { answerPictureRead } from "./fake-picture-reads";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import renderVerse from "./verse-fixture";
 import { noteTurnAway } from "@/components/spread/page-turn";
 import { trackVerseNavigation } from "@/lib/analytics";
 import { clearBibleApiCache, type Translation } from "@/lib/bible-api";
@@ -23,14 +23,15 @@ import type { VideoJobResponse } from "@/lib/video-generation";
 const push = vi.fn();
 const prefetch = vi.fn();
 let translation: Translation = "web";
+const VersePage = (request: Parameters<typeof renderVerse>[0]) => renderVerse(request, translation);
 let artStyle = "classical";
 let search = "";
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => translation }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch, refresh: vi.fn() }),
-  usePathname: () => "/genesis/1/1",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(search),
 }));
 vi.mock("next/link", () => ({
@@ -117,7 +118,7 @@ const videoQuotes = [
   { duration: 5, resolution: "768p", credits: 50, providerCostUsd: 0.4 },
   { duration: 10, resolution: "480p", credits: 63, providerCostUsd: 0.5 },
 ];
-let videoConfig: Record<string, unknown> = { enabled: true, model: "minimax/hailuo-3-max", modelName: "Hailuo 3 Max", quotes: videoQuotes };
+let videoConfig: Record<string, unknown> | Error = { enabled: true, model: "minimax/hailuo-3-max", modelName: "Hailuo 3 Max", quotes: videoQuotes };
 let videoConfigReads = 0;
 let videoRequests: Array<Record<string, unknown>> = [];
 let videoAnswers: Array<(body: Record<string, unknown>) => Response | Promise<Response>> = [];
@@ -191,6 +192,7 @@ beforeEach(() => {
     }
     if (url === "/api/generate-video") {
       videoConfigReads += 1;
+      if (videoConfig instanceof Error) throw videoConfig;
       return json(videoConfig);
     }
     if (url === "/api/generate-image") {
@@ -235,6 +237,7 @@ const menuButton = (name: string | RegExp) => [...menu()!.querySelectorAll("butt
 
 async function openMenu() {
   await act(async () => { chip()!.click(); });
+  await act(async () => { await vi.dynamicImportSettled(); });
 }
 
 const job = (fields: Partial<VideoJobResponse> = {}): VideoJobResponse => ({
@@ -319,6 +322,7 @@ describe("Play on the spread", () => {
     savedPictures = john().filter((picture) => !picture.id.startsWith("john-1-5"));
     publicVideos = [job({ sourceImageId: undefined, artStyle: undefined })];
     await openVerse("john", "1", "5");
+    await act(async () => vi.dynamicImportSettled());
     expect(container.querySelector('[aria-label="Picture"]')?.textContent).toContain("No picture for John 1:5 yet");
     expect(playMark()).toBeNull();
     expect(chip()).toBeNull();
@@ -406,6 +410,20 @@ describe("Play on the spread", () => {
     // Back on the picture with the video: Play, not a Pause for a clip that is not playing.
     expect(video()).toBeNull();
     expect(playMark()?.textContent).toBe("Play");
+  });
+
+  it("can play again after a picture fails while the first frame is loading", async () => {
+    savedPictures = john();
+    publicVideos = [job()];
+    await openVerse("john", "1", "5");
+    await act(async () => { playMark()!.click(); });
+    expect(play).toHaveBeenCalledTimes(1);
+    fire(container.querySelector<HTMLImageElement>('img[alt^="Picture of"]')!, "error");
+    const retry = [...container.querySelectorAll("button")].find(item => item.textContent === "Retry picture");
+    act(() => { retry!.click(); });
+    expect(video()).toBeNull();
+    await act(async () => { playMark()!.click(); });
+    expect(play).toHaveBeenCalledTimes(2);
   });
 
   it("ignores a quick second press while the first frame loads, and cancels a clip slow to arrive", async () => {
@@ -865,10 +883,11 @@ describe("making this picture move from the picture menu", () => {
     expect(makeVideo()).toBeUndefined();
   });
 
-  it("says when video pricing failed and can reload it without making a video", async () => {
+  it.each(["service", "network"])("can reload video pricing after a %s failure without making a video", async (failure) => {
     savedPictures = john();
     session = { ...session, credits: 80 };
-    videoConfig = { enabled: false, model: "minimax/hailuo-3-max", modelName: "Hailuo 3 Max", quotes: [], error: "Video pricing is unavailable right now." };
+    videoConfig = failure === "network" ? new TypeError("Failed to fetch") :
+      { enabled: false, model: "minimax/hailuo-3-max", modelName: "Hailuo 3 Max", quotes: [], error: "Video pricing is unavailable right now." };
     await openVerse("john", "1", "5");
     await openMenu();
     await flush();
@@ -903,6 +922,28 @@ describe("making this picture move from the picture menu", () => {
     await flush();
     expect(videoRequests).toEqual([sent, sent]);
     expect(menu()!.querySelector('[role="status"]')?.textContent).toContain("Making this picture move");
+  });
+
+  it("keeps an unconfirmed video request with the guest who authorized it", async () => {
+    savedPictures = john();
+    session = { ...session, credits: 80 };
+    const buyer = session;
+    videoAnswers.push(() => { throw new TypeError("Failed to fetch"); });
+    await openVerse("john", "1", "5");
+    await openReview();
+    await act(async () => { confirm()!.click(); });
+    expect(menuButton("Check the video request again")).toBeTruthy();
+
+    session = { ...buyer, sid: "other-guest" };
+    await openVerse("john", "1", "5");
+    await flush();
+    expect(menuButton("Check the video request again")).toBeFalsy();
+    expect(makeVideo()?.textContent).toBe("Make this picture move…");
+    session = buyer;
+    await openVerse("john", "1", "5");
+    await flush();
+    expect(menuButton("Check the video request again")).toBeTruthy();
+    expect(videoRequests).toHaveLength(1);
   });
 
   it("reports a video that failed while the reader watched it, and offers to make another", async () => {

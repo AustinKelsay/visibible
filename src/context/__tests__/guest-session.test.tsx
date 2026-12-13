@@ -64,3 +64,23 @@ it("keeps established identity available during background renewal and clears it
     act(() => root.unmount());
   }
 });
+
+it("keeps a standalone reader session-free when the tab regains focus", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ sid: "unwanted" }));
+  vi.stubGlobal("fetch", fetcher);
+  let guest!: ReturnType<typeof useGuestSession>;
+  function Probe() {
+    const session = useGuestSession();
+    useLayoutEffect(() => { guest = session; }, [session]);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  try {
+    await act(async () => root.render(<GuestSessionProvider enabled={false}><Probe /></GuestSessionProvider>));
+    await act(async () => guest.refetch());
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(guest).toMatchObject({ sid: null, isLoading: false });
+  } finally {
+    act(() => root.unmount());
+  }
+});

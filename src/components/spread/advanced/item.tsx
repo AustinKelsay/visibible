@@ -1,5 +1,4 @@
 "use client";
-
 import { useId, type ReactNode } from "react";
 
 /** One item's frame: a small heading over its controls. `headingId` lets a control be named by the heading. */
@@ -12,6 +11,5 @@ export function AdvancedItem({ title, headingId, children }: { title: string; he
         {title}
       </h3>
       {children}
-    </section>
-  );
+    </section>);
 }

@@ -1,13 +1,7 @@
-/**
- * The lean engine (ADR 0012): one image prompt built straight from the source text, with no section look, scene
- * plan, plan review or finished-image check. The image model reads the moment itself and decides the instant and
- * composition; the engine only supplies what the model cannot know: the work brief, the fixed canon of the section's
- * cast, their reference sheets and the art style. No model chooses the cast: every section member is offered, those
- * the moment or a neighbouring verse names first, and the image model draws whom the moment involves. Subjects without form keep their work's wording (ADR 0010):
- * their names are replaced in every text the prompt carries, and the effects rule is added.
- *
- * `lean-assemble.ts` reads its inputs for the request path (ADR 0012) and for the evaluation command.
- */
+// The lean engine (ADR 0012): one image prompt built straight from the source text, with no section look, scene plan, plan
+// review or finished-image check. The image model reads the moment itself and decides the instant and composition; the engine
+// only supplies what the model cannot know: the work brief, the fixed canon of the section's cast, their reference sheets and
+// the art style.
 import { applicableRules, briefBlock, engineRules } from "./prompt";
 import { depictionModeOf, effectsWordingFor, symbolWordingFor, type DepictionMode, type DepictionProfile } from "./depiction";
 import type { ArtStyle, WorkBrief } from "../work-preparation";
@@ -18,8 +12,6 @@ export const LEAN_MAX_SHEETS = 4;
 export const LEAN_PROMPT_MAX_CHARS = 12000;
 const MOMENT_TEXT_MAX_CHARS = 1600;
 const NEIGHBOR_MAX_CHARS = 400;
-
-/** One section cast member with the canon stage the section assigns it. */
 export type LeanCastMember = {
   entryId: string; stageId: string; kind: "character" | "location" | "object"; name: string; aliases: string[];
   text: string; depiction: DepictionMode; version: string;
@@ -28,35 +20,25 @@ export type LeanReference =
   | { kind: "styleReference"; styleId: string; storageId: string; version: string }
   | { kind: "sheet"; entryId: string; stageId: string; storageId: string; version: string };
 export type LeanSelectedReference = LeanReference & { caption: string; index: number };
-
 export type LeanInput = {
   work: { id: string; title: string };
   moment: { id: string; sectionId: string; reference: string; text: string };
   neighbors?: { previous?: string | null; next?: string | null };
-  brief: WorkBrief;
-  eraId: string;
-  style: ArtStyle;
-  /** The whole section cast; selection happens here. */
-  cast: LeanCastMember[];
-  references: LeanReference[];
-  depiction: DepictionProfile;
-  aspectRatio: "16:9" | "21:9" | "3:2";
+  brief: WorkBrief; eraId: string; style: ArtStyle; cast: LeanCastMember[]; references: LeanReference[];
+  depiction: DepictionProfile; aspectRatio: "16:9" | "21:9" | "3:2";
 };
 
 export type LeanResult =
   | { ok: true; prompt: string; present: LeanRanked[]; references: LeanSelectedReference[]; packet: { promptVersion: string; finalChars: number; present: string[]; references: string[] } }
   | { ok: false; error: string };
-
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const clip = (text: string, max: number) => { const flat = text.replace(/\s+/g, " ").trim(); return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`; };
 const wordPattern = (name: string, flags: "giu" | "gu" | "u" = "giu") =>
   new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, flags);
 
-/**
- * The words a text may call an entry by: its name, the name up to a comma, bracket or slash, each slash part, its
- * aliases, its canon label, and the capitalised leading words of those ("Simon Peter" gives "Peter"). Short words
- * and lowercase-led words are dropped, so "The men with Saul" never answers to "The".
- */
+// The words a text may call an entry by: its name, the name up to a comma, bracket or slash, each slash part, its aliases, its
+// canon label, and the capitalised leading words of those ("Simon Peter" gives "Peter"). Short words and lowercase-led words
+// are dropped, so "The men with Saul" never answers to "The".
 export function leanNames(member: Pick<LeanCastMember, "name" | "aliases" | "text">): string[] {
   const parts = member.name.split(/\s*\/\s*/).flatMap((part) => [part, part.split(/[,(]/)[0]]).flatMap((p) => [p.trim(), p.trim().replace(/^the\s+/i, "")]);
   const label = member.text.match(/^([^:\n]{1,80}):/)?.[1]?.trim() ?? "";
@@ -72,11 +54,8 @@ const mentions = (text: string | null | undefined, member: LeanCastMember) =>
 /** How often the moment, the verse before and the verse after name each member. */
 export type LeanRanked = LeanCastMember & { named: { here: number; before: number; after: number } };
 
-/**
- * The whole section cast, ranked: named in the moment first (most mentions first), then in the previous verse, then in
- * the next, then in section order. Nobody is dropped: a pronoun ("they crucified him") names no one, so the image
- * model reads the passage's cast and decides who the moment shows.
- */
+// The whole section cast, ranked: named in the moment first (most mentions first), then in the previous verse, then in the
+// next, then in section order.
 export function rankLeanCast(cast: readonly LeanCastMember[], moment: string, neighbors?: { previous?: string | null; next?: string | null }): LeanRanked[] {
   return cast.map((member, index) => ({ member, index, named: { here: mentions(moment, member), before: mentions(neighbors?.previous, member), after: mentions(neighbors?.next, member) } }))
     .sort((a, b) => b.named.here - a.named.here || b.named.before - a.named.before || b.named.after - a.named.after || a.index - b.index)
@@ -84,12 +63,8 @@ export function rankLeanCast(cast: readonly LeanCastMember[], moment: string, ne
 }
 const isNamed = (m: LeanRanked) => m.named.here + m.named.before + m.named.after > 0;
 
-/**
- * The members the prompt asks the model to draw: every place it lists under SETTING and every character or object it
- * lists under CANON, NAMED HERE. Evaluation pairs images by these; the rest of the cast is drawn only when the model
- * reads them into the moment, so no image is expected to show them. A moment whose words tell of another time or place
- * is painted as what they tell, so it may show none of these.
- */
+// The members the prompt asks the model to draw: every place it lists under SETTING and every character or object it lists
+// under CANON, NAMED HERE.
 export function leanDepicted(present: readonly LeanRanked[]): LeanRanked[] {
   return present.filter((m) => m.depiction === "form" && (m.kind === "location" || isNamed(m)));
 }
@@ -149,9 +124,7 @@ export function buildLeanRendering(input: LeanInput): LeanResult {
     ? [
         ...input.cast.filter((m) => m.depiction === "effects").flatMap(leanNames).map((name) => ({ name, exact: false })),
         ...workWideNames.map((name) => ({ name, exact: true })),
-      ]
-        .sort((a, b) => b.name.length - a.name.length)
-        .map(({ name, exact }) => wordPattern(name, exact ? "gu" : "giu"))
+      ].sort((a, b) => b.name.length - a.name.length).map(({ name, exact }) => wordPattern(name, exact ? "gu" : "giu"))
     : [];
   const alias = effects?.alias;
   const nameless = (text: string) => alias ? unseenPatterns.reduce((t, re) => t.replace(re, alias), text) : text;
@@ -175,8 +148,7 @@ export function buildLeanRendering(input: LeanInput): LeanResult {
     // Words that tell of another time or place are painted as what they tell; only words about the people present show
     // the speaker. A long speech otherwise repeats one speaker scene verse after verse (Acts 13:16-41).
     "HOW TO READ IT: paint the single instant that best shows this moment, as if standing inside it. For spoken or quoted words, judge this moment alone: if the words tell of another time or place (history, memory, parable, dream, vision or prophecy), paint what is told—in its own time, place and dress—leaving the teller and listeners out unless the text puts them there; paint the speaker and listeners only when the words directly address them (greeting, question, reply, command or appeal) or merely say someone spoke. Never combine both scenes. Figures of speech are not literal objects. Infer unstated time, light, weather and place from the text and context.",
-    alias ? nameless(brief_) : brief_,
-    effects ? effects.renderBlock : "",
+    alias ? nameless(brief_) : brief_, effects ? effects.renderBlock : "",
     // The text itself may give the presence a seat, clothes, hair or hands; the planner used to keep those words out.
     alias && effectsActive ? `IMAGERY, NOT FORM (binding): wherever the text calls something "${alias}", it has no body. Words that give it a seat, clothing, hair, face, hands, feet or a figure are imagery: paint none of them, not even as light or cloud in that shape. Show the place, the people who witness it, and the light, fire, cloud or wind spread through the place; any throne, seat or chariot stays empty.` : "",
     symbol ? `${symbol.renderBlock} ${symbols.map((m) => nameless(m.name)).join("; ")}.` : "",
@@ -196,7 +168,6 @@ export function buildLeanRendering(input: LeanInput): LeanResult {
   };
 }
 
-/** A section cast member from an entry record's payload and the stage its section assigns. */
 export function leanCastMember(entryId: string, stageId: string, version: string, payload: { name: string; entryKind: LeanCastMember["kind"]; aliases?: string[]; hasForm?: boolean; depiction?: string; stages: Array<{ id: string; text: string }> }): LeanCastMember | null {
   const stage = payload.stages.find((s) => s.id === stageId);
   if (!stage?.text.trim()) return null;

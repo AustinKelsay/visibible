@@ -1,10 +1,7 @@
-/**
- * The owner-authored repo inputs the generic engine renders from (#175, spec #165 §7): the
- * imported work, its approved brief, its depiction profile and the shared style files, read once per
- * server instance. The work and brief are versioned exactly as the owner scripts version them (a SHA-256
- * of each file's text), so the deployed inputs can be checked against the versions the active analysis
- * was registered with; the depiction profile is versioned by content and never registered (ADR 0010).
- */
+// The owner-authored repo inputs the generic engine renders from (#175, spec #165 §7): the imported work, its approved brief,
+// its depiction profile and the shared style files, read once per server instance. The work and brief are versioned exactly as
+// the owner scripts version them (a SHA-256 of each file's text), so the deployed inputs can be checked against the versions
+// the active analysis was registered with; the depiction profile is versioned by content and never registered (ADR 0010).
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -13,27 +10,18 @@ import { SHARED_STYLES, validateWorkBrief, type ArtStyle, type WorkBrief } from 
 import { loadDepictionProfile, type DepictionProfile } from "./depiction";
 
 export type WorkInputs = {
-  work: WorkReader;
-  workVersion: string;
-  brief: WorkBrief;
-  briefVersion: string;
-  /** The work's own wording for the engine's prompts and checks, and its depiction modes. */
-  depiction: DepictionProfile;
-  /** The styles the brief approves, with the version of each style file. */
+  work: WorkReader; workVersion: string; brief: WorkBrief; briefVersion: string; depiction: DepictionProfile;
   styles: Record<string, { style: ArtStyle; version: string }>;
 };
 
 export const fileVersion = (text: string) => createHash("sha256").update(text).digest("hex");
-
 const WORK_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Read and validate a work's inputs from the repo checkout the server runs from. */
 export async function readWorkInputs(workId: string, root = process.cwd()): Promise<WorkInputs> {
   if (!WORK_ID.test(workId)) throw new Error(`Invalid work id: ${workId}`);
   const workDir = path.join(root, "works", workId);
   const [workJson, briefJson, depictionJson] = await Promise.all([
-    readFile(path.join(workDir, "work.json"), "utf8"),
-    readFile(path.join(workDir, "brief.json"), "utf8"),
+    readFile(path.join(workDir, "work.json"), "utf8"), readFile(path.join(workDir, "brief.json"), "utf8"),
     readFile(path.join(workDir, "depiction.json"), "utf8"),
   ]);
   const work = createWorkReader(JSON.parse(workJson));
@@ -52,7 +40,7 @@ export async function readWorkInputs(workId: string, root = process.cwd()): Prom
 
 const cache = new Map<string, Promise<WorkInputs>>();
 
-/** Per-instance cache: the files are deployed with the server and only change with it. A failed read is not cached. */
+/** Per-instance cache: the files are deployed with the server and only change with it. */
 export function loadWorkInputs(workId: string, root?: string): Promise<WorkInputs> {
   const key = `${root ?? ""}|${workId}`;
   const cached = cache.get(key);
@@ -63,21 +51,15 @@ export function loadWorkInputs(workId: string, root?: string): Promise<WorkInput
 }
 
 export function clearWorkInputsCache() { cache.clear(); }
-
-/** A moment's reference text and its in-section neighbours. */
 export type MomentContext = {
-  moment: { id: string; reference: string; text: string };
-  previous: { text: string } | null;
-  next: { text: string } | null;
+  moment: { id: string; reference: string; text: string }; previous: { text: string } | null; next: { text: string } | null;
 };
 export type MomentRange = { id: string; firstUnit: string; lastUnit: string };
 export type SectionRange = { firstUnit: string; lastUnit: string };
 
-/**
- * The moment's reference text and its in-section neighbours, from the imported work and never
- * from the reader's translation. A neighbour is the unit before or after the moment when it is
- * still inside the section; for one-moment-per-unit works that is exactly the neighbouring moment.
- */
+// The moment's reference text and its in-section neighbours, from the imported work and never from the reader's translation. A
+// neighbour is the unit before or after the moment when it is still inside the section; for one-moment-per-unit works that is
+// exactly the neighbouring moment.
 export function momentContext(work: WorkReader, moment: MomentRange, section: SectionRange): MomentContext {
   const first = work.getUnit(moment.firstUnit);
   const last = work.getUnit(moment.lastUnit);
@@ -94,7 +76,6 @@ export function momentContext(work: WorkReader, moment: MomentRange, section: Se
   return { moment: { id: moment.id, reference, text }, previous: previous ? { text: previous.text } : null, next: next ? { text: next.text } : null };
 }
 
-/** The moment holding a unit, for works whose moments span several units. */
 export function momentForUnit(work: WorkReader, unitId: string, moments: ReadonlyArray<MomentRange>): MomentRange | null {
   const unit = work.getUnit(unitId);
   for (const moment of moments) {

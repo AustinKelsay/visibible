@@ -1,38 +1,21 @@
-/**
- * Consistency evaluation (ADR 0008): whether images that should agree with each other do. The per-image launch bar
- * (ADR 0006) judges each image alone; these fixed groups judge one recurring character across stories, or one place
- * across moments, in blind pairs of the images a run would have shown, always within one art style. Two independent
- * scorers judge every pair, an operator settles their disagreements, and the gate reads the agreement rates.
- * Nothing here calls a model.
- */
+/** Consistency evaluation (ADR 0008): whether images that should agree with each other do. */
 import { z } from "zod";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 const groupSchema = z.object({
-  id: z.string().regex(SLUG, "Group ids are kebab-case"),
-  /** `character`: the same person in every image. `setting`: the same place in every image. */
-  kind: z.enum(["character", "setting"]),
-  /** What scorers compare, by name, such as "Simon Peter" or "the shore of the Sea of Galilee". */
-  subject: z.string().min(1),
-  /** A canon entry the moment's plan must select before its image counts. Required for characters. */
-  entryId: z.string().min(1).optional(),
-  /** Unit ids in reading order. */
-  units: z.array(z.string().min(1)).min(2),
-  note: z.string().optional(),
+  id: z.string().regex(SLUG, "Group ids are kebab-case"), kind: z.enum(["character", "setting"]), subject: z.string().min(1),
+  /** A canon entry the moment's plan must select before its image counts. */
+  entryId: z.string().min(1).optional(), units: z.array(z.string().min(1)).min(2), note: z.string().optional(),
 }).strict().refine((group) => group.kind !== "character" || group.entryId, { message: "A character group names its canon entry" });
 
 export const consistencyGroupFileSchema = z.object({
-  schemaVersion: z.literal(1),
-  workId: z.string().regex(SLUG),
-  groups: z.array(groupSchema).min(1),
+  schemaVersion: z.literal(1), workId: z.string().regex(SLUG), groups: z.array(groupSchema).min(1),
 }).strict();
 
 export type ConsistencyGroup = z.infer<typeof groupSchema>;
 export type ConsistencyKind = ConsistencyGroup["kind"];
 export const CONSISTENCY_KINDS: readonly ConsistencyKind[] = ["character", "setting"];
 
-/** Parse the committed groups, refusing repeated group ids and repeated units within a group. */
 export function loadConsistencyGroups(input: unknown): ConsistencyGroup[] {
   const file = consistencyGroupFileSchema.parse(input);
   const ids = new Set<string>();
@@ -44,12 +27,9 @@ export function loadConsistencyGroups(input: unknown): ConsistencyGroup[] {
   return file.groups;
 }
 
-/**
- * One image a reader would have been shown: the cast its plan selected, the canon stage its section assigns each cast
- * entry, and a short description that helps a scorer find the subject.
- */
+// One image a reader would have been shown: the cast its plan selected, the canon stage its section assigns each cast entry,
+// and a short description that helps a scorer find the subject.
 export type ShownImage = { unitId: string; style: string; file: string; sha256: string; present: string[]; stages: Record<string, string>; scene: string };
-
 const snapshotSchema = z.object({ cases: z.array(z.object({ id: z.string(), cast: z.array(z.string()) }).passthrough()) }).passthrough();
 
 /** Each case's canon stages from a launch-matrix `snapshot.json`, whose section cast lists `entry:stage`. */
@@ -62,22 +42,15 @@ export function stagesFromSnapshot(input: unknown): Map<string, Record<string, s
 }
 
 const resultRowSchema = z.object({
-  case: z.string(),
-  /** A runner error row names only its case. */
-  style: z.string().optional(),
-  outcome: z.string(),
-  chosen: z.number().int().positive().nullable().optional(),
+  case: z.string(), style: z.string().optional(), outcome: z.string(), chosen: z.number().int().positive().nullable().optional(),
   prepared: z.object({
     plan: z.object({ present: z.array(z.string()), primarySubject: z.string(), secondaryElements: z.string() }).passthrough(),
   }).passthrough().nullable().optional(),
   attempts: z.array(z.object({ file: z.string(), sha256: z.string() }).passthrough()).optional(),
 }).passthrough();
 
-/**
- * The shown images in a launch-matrix `results.ndjson`: one row per case (a unit id) and style, the shown attempt
- * named by `chosen`. A case's plan is shared by its styles and recorded on the row that prepared it. Refused and
- * failed rows have no image.
- */
+// The shown images in a launch-matrix `results.ndjson`: one row per case (a unit id) and style, the shown attempt named by
+// `chosen`.
 export function shownImagesFromResults(rows: readonly unknown[], stages: ReadonlyMap<string, Record<string, string>>): ShownImage[] {
   const parsed = rows.map((raw) => resultRowSchema.parse(raw));
   const plans = new Map<string, NonNullable<(typeof parsed)[number]["prepared"]>["plan"]>();
@@ -107,12 +80,9 @@ export function versesNotRun(groups: readonly ConsistencyGroup[], attempted: Rea
 
 export type PairSide = { unitId: string; file: string; sha256: string; scene: string };
 export type ConsistencyPair = { id: string; groupId: string; kind: ConsistencyKind; subject: string; style: string; left: PairSide; right: PairSide };
-/**
- * Which of a group's units had a shown image in a style, which of those selected the group's entry, and how many
- * eligible pairs were left out because their sections assign the entry different canon stages (a youth and a king).
- */
+// Which of a group's units had a shown image in a style, which of those selected the group's entry, and how many eligible
+// pairs were left out because their sections assign the entry different canon stages (a youth and a king).
 export type GroupCoverage = { groupId: string; style: string; units: number; imaged: number; eligible: string[]; pairs: number; otherStage: number };
-
 /** FNV-1a: the same inputs and seed always give the same blind order and sides. */
 function hashOf(text: string): number {
   let hash = 2166136261;
@@ -123,11 +93,6 @@ function hashOf(text: string): number {
   return hash >>> 0;
 }
 
-/**
- * Every pair of eligible images within each group and style. An image is eligible when its unit belongs to the group
- * and, for a group with an entry, its plan selected that entry; such a pair also needs the same canon stage on both
- * sides, since a stage change is meant to look different. Sides and the blind order come from the seed.
- */
 export function buildConsistencyPairs(groups: readonly ConsistencyGroup[], images: readonly ShownImage[], seed = "consistency"): { pairs: ConsistencyPair[]; coverage: GroupCoverage[] } {
   const byKey = new Map<string, ShownImage>();
   for (const image of images) {
@@ -179,10 +144,8 @@ export function blindPairs(pairs: readonly ConsistencyPair[], composite: (id: st
 
 export const PAIR_VERDICTS = ["same", "different", "unclear"] as const;
 export type PairVerdict = (typeof PAIR_VERDICTS)[number];
-
 export const pairScoreFileSchema = z.object({
-  scorer: z.string().min(1),
-  scoredBeforeUnblinding: z.literal(true),
+  scorer: z.string().min(1), scoredBeforeUnblinding: z.literal(true),
   scores: z.array(z.object({ id: z.string(), verdict: z.enum(PAIR_VERDICTS), notes: z.string() }).strict()),
 }).strict();
 export type PairScoreFile = z.infer<typeof pairScoreFileSchema>;
@@ -198,11 +161,7 @@ function verdictsOf(file: PairScoreFile, allowed: ReadonlySet<string>, refusal: 
 }
 
 export type SettledVerdict = PairVerdict | "disputed";
-
-/**
- * Every scorer must judge every pair once. A unanimous verdict stands; a disagreement takes the operator's verdict,
- * and stays disputed without one. The operator may settle only disputed pairs.
- */
+/** Every scorer must judge every pair once. */
 export function settleVerdicts(pairIds: readonly string[], scorers: readonly PairScoreFile[], operator?: PairScoreFile) {
   const names = scorers.map((file) => file.scorer);
   if (new Set(names).size < 2 || new Set(names).size !== names.length) throw new Error(`Consistency pairs need at least two distinct scorers, not ${names.join(", ") || "none"}`);
@@ -224,7 +183,6 @@ export function settleVerdicts(pairIds: readonly string[], scorers: readonly Pai
 export type Tally = { pairs: number; same: number; different: number; unclear: number; disputed: number; rate: number | null };
 export type KindSummary = { overall: Tally; byStyle: Record<string, Tally>; byGroup: Record<string, Record<string, Tally>> };
 export type ConsistencySummary = Record<ConsistencyKind, KindSummary>;
-
 const emptyTally = (): Tally => ({ pairs: 0, same: 0, different: 0, unclear: 0, disputed: 0, rate: null });
 function count(tally: Tally, verdict: SettledVerdict) {
   tally.pairs++;
@@ -246,41 +204,24 @@ export function summarizeConsistency(pairs: readonly ConsistencyPair[], verdicts
 }
 
 export type ConsistencyBar = {
-  version: string;
-  /** Lowest share of decided pairs judged the same. */
-  minRate: Record<ConsistencyKind, number>;
-  /** Fewest pairs judged same or different before a rate counts. */
-  minDecided: Record<ConsistencyKind, number>;
-  /** Most pairs a measure may leave unclear. */
-  maxUnclearShare: number;
-  /** Largest fall from the previous measurement's rate. */
+  version: string; minRate: Record<ConsistencyKind, number>; minDecided: Record<ConsistencyKind, number>; maxUnclearShare: number;
   maxDrop: number;
 };
 
-/**
- * The consistency part of the launch bar (ADR 0008). The character floor sits about ten points under the 29 October
- * baseline in the released styles (84%); the setting floor is provisional until a run measures enough neighbouring moments.
- */
+/** The consistency part of the launch bar (ADR 0008). */
 export const CONSISTENCY_BAR: ConsistencyBar = {
-  version: "2026-10-29-consistency-v1",
-  minRate: { character: 0.75, setting: 0.5 },
-  minDecided: { character: 30, setting: 20 },
-  maxUnclearShare: 1 / 3,
-  maxDrop: 0.1,
+  version: "2026-10-29-consistency-v1", minRate: { character: 0.75, setting: 0.5 }, minDecided: { character: 30, setting: 20 },
+  maxUnclearShare: 1 / 3, maxDrop: 0.1,
 };
 
 export type GateCheck = { kind: ConsistencyKind; tally: Tally; baselineRate: number | null; pass: boolean; reasons: string[] };
 const percent = (rate: number) => `${Math.round(rate * 100)}%`;
 
-/**
- * The gate pools the released styles, because a single style's sample is too small to gate on; the per-style rates
- * are reported beside it. A measure fails closed on group verses the run never attempted, unsettled disputes, too few
- * decided pairs or too many unclear ones. `baseline` holds the previous measurement's rates.
- */
+// The gate pools the released styles, because a single style's sample is too small to gate on; the per-style rates are
+// reported beside it. A measure fails closed on group verses the run never attempted, unsettled disputes, too few decided
+// pairs or too many unclear ones. `baseline` holds the previous measurement's rates.
 export function evaluateConsistencyGate(
-  pairs: readonly ConsistencyPair[],
-  verdicts: Readonly<Record<string, SettledVerdict>>,
-  styles: readonly string[],
+  pairs: readonly ConsistencyPair[], verdicts: Readonly<Record<string, SettledVerdict>>, styles: readonly string[],
   context: { baseline?: Partial<Record<ConsistencyKind, number | null>>; notRun?: Partial<Record<ConsistencyKind, readonly string[]>> } = {},
   bar: ConsistencyBar = CONSISTENCY_BAR,
 ): { pass: boolean; styles: string[]; barVersion: string; checks: GateCheck[] } {

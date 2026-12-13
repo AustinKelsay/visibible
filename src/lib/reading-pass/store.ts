@@ -1,15 +1,11 @@
-/**
- * Where the reading pass writes its results: the analysis store (#168) behind a small interface,
- * so tests can use an in-memory store and the owner command uses Convex with the server secret.
- */
+// Where the reading pass writes its results: the analysis store (#168) behind a small interface, so tests can use an in-memory
+// store and the owner command uses Convex with the server secret.
 import type { ConvexHttpClient } from "convex/browser";
 import { api } from "../../../convex/_generated/api";
 import type { FunctionArgs } from "convex/server";
 
 export type AnalysisRecordInput = FunctionArgs<typeof api.analysis.putRecords>["records"][number];
-
 export type AttentionInput = { workId: string; reason: string; kind?: string; recordId?: string; generation?: number; detail?: string };
-
 export interface AnalysisStore {
   registerWork(args: { workId: string; workVersion: string; briefVersion?: string }): Promise<void>;
   stageGeneration(args: { workId: string; workVersion: string; briefVersion: string; note?: string }): Promise<{ generation: number }>;

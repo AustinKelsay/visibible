@@ -1,8 +1,5 @@
-/**
- * What the image route's answer means for one verse of a chapter job (#530, #563): the waits a verse sits out before
- * its answer counts, and the outcome that answer gives. The coordinator (`src/context/bulk-generation-context.tsx`)
- * decides what each outcome writes.
- */
+// What the image route's answer means for one verse of a chapter job (#530, #563): the waits a verse sits out before its
+// answer counts, and the outcome that answer gives.
 import { ART_STYLE_UNAVAILABLE, DAILY_LIMIT_EXCEEDED, ENGINE_BINDING_CHANGED, IMAGES_UNAVAILABLE } from "@/lib/image-errors";
 import type { BulkPauseReason } from "@/lib/bulk-pause";
 
@@ -11,20 +8,12 @@ const ITEM_RETRY_DELAY_MS = 2000;
 const IN_FLIGHT_WAIT_LIMIT = 20;
 const IN_FLIGHT_WAIT_DELAY_MS = 3000;
 const RATE_LIMIT_WAIT_LIMIT = 5;
-
 export const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
-/**
- * Sends a verse's request and waits out the answers worth waiting for. Retryable refusals (a scene still preparing,
- * a style briefly unavailable) get a few tries. The site's rate limit is waited out and the same request sent again;
- * the daily limit is not. An accepted-but-unfinished earlier attempt (202) is waited on, never repeated. Each wait
- * follows the latest answer, so a retry answered by another kind of refusal is waited out in turn, with a budget for
- * each kind (#552).
- *
- * A refusal before admission started nothing, so after each wait the verse is sent again only while the run still
- * wants it: null when it does not (stopped, paused or handed to another tab), and the verse goes back to the queue.
- * A poll is a fresh admission once the earlier attempt is gone, so it too waits for a run that wants it.
- */
+// Sends a verse's request and waits out the answers worth waiting for. Retryable refusals (a scene still preparing, a style
+// briefly unavailable) get a few tries. The site's rate limit is waited out and the same request sent again; the daily limit
+// is not. An accepted-but-unfinished earlier attempt (202) is waited on, never repeated. Each wait follows the latest answer,
+// so a retry answered by another kind of refusal is waited out in turn, with a budget for each kind (#552).
 export async function sendWaitingOutRefusals(submit: () => Promise<Response>, stillWanted: () => boolean): Promise<Response | null> {
   let response = await submit();
   const waits = { retryable: 0, rateLimit: 0, inFlight: 0 };
@@ -54,15 +43,10 @@ export async function sendWaitingOutRefusals(submit: () => Promise<Response>, st
   }
 }
 
-/** What a verse's final answer means. */
 export type VerseAnswer =
-  /** Painted and charged; the engine it ran on binds an unbound job (#178). */
   | { kind: "painted"; creditsCost: number; engine?: "legacy" | "generic" }
-  /** Refused for credits: other verses' holds may be what the balance lacked. */
   | { kind: "credits" }
-  /** The job waits: the verse goes back to the queue, its request id spent when `spentRequest` says so. */
   | { kind: "pause"; reason: BulkPauseReason; spentRequest: boolean }
-  /** The verse failed; nothing was charged. */
   | { kind: "failed"; error: string };
 
 /** Reads the route's final answer for a verse. A painted answer whose body cannot be read throws, as a failed request. */
@@ -70,12 +54,10 @@ export async function readVerseAnswer(response: Response): Promise<VerseAnswer> 
   if (response.ok && response.status !== 202) {
     const data = await response.json();
     return {
-      kind: "painted",
-      creditsCost: data.creditsCost ?? 0,
+      kind: "painted", creditsCost: data.creditsCost ?? 0,
       ...(data.engine === "legacy" || data.engine === "generic" ? { engine: data.engine } : {}),
     };
   }
-  // Still running server-side after the wait: left queued, so Resume replays it.
   if (response.status === 202) return { kind: "pause", reason: "in_flight", spentRequest: false };
   if (response.status === 402) return { kind: "credits" };
   if (response.status === 429) {

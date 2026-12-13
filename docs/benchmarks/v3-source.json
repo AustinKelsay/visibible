@@ -1,0 +1,442 @@
+{
+  "v1": {
+    "files": 233,
+    "tokens": 250838,
+    "repeated": 4695,
+    "window": 60,
+    "largest": [
+      [
+        "convex/sessions.ts \u2192 convex/sessions.ts",
+        609
+      ],
+      [
+        "convex/schema.ts \u2192 convex/verseImages.ts",
+        379
+      ],
+      [
+        "convex/verseImages.ts \u2192 convex/verseImages.ts",
+        328
+      ],
+      [
+        "src/app/api/invoice/[id]/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+        319
+      ],
+      [
+        "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+        227
+      ],
+      [
+        "convex/feedback.ts \u2192 convex/schema.ts",
+        201
+      ],
+      [
+        "convex/cleanup.ts \u2192 convex/cleanup.ts",
+        200
+      ],
+      [
+        "src/lib/engine/corrections.ts \u2192 src/lib/engine/corrections.ts",
+        169
+      ],
+      [
+        "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+        152
+      ],
+      [
+        "src/app/api/public/images/books/[book]/chapters/route.ts \u2192 src/app/api/public/images/books/route.ts",
+        136
+      ],
+      [
+        "src/lib/engine/reference-adapters.ts \u2192 src/lib/image-evals/adapters.ts",
+        130
+      ],
+      [
+        "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+        103
+      ],
+      [
+        "src/lib/session.ts \u2192 src/lib/validate-env.ts",
+        96
+      ],
+      [
+        "convex/costs.ts \u2192 convex/costs.ts",
+        85
+      ],
+      [
+        "convex/schema.ts \u2192 convex/schema.ts",
+        82
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+        82
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+        80
+      ],
+      [
+        "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+        79
+      ],
+      [
+        "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+        78
+      ],
+      [
+        "convex/invoices.ts \u2192 convex/invoices.ts",
+        77
+      ],
+      [
+        "src/app/api/public/images/books/[book]/chapters/route.ts \u2192 src/app/api/public/images/route.ts",
+        76
+      ],
+      [
+        "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+        74
+      ],
+      [
+        "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+        71
+      ],
+      [
+        "convex/quotes.ts \u2192 convex/quotes.ts",
+        69
+      ],
+      [
+        "convex/invoices.ts \u2192 convex/sessions.ts",
+        69
+      ]
+    ],
+    "inclusiveFileCount": 413,
+    "inclusiveBytes": 3491858,
+    "inclusiveLines": 73548
+  },
+  "v2": {
+    "files": 247,
+    "tokens": 269815,
+    "repeated": 4757,
+    "window": 60,
+    "largest": [
+      [
+        "convex/sessions.ts \u2192 convex/sessions.ts",
+        609
+      ],
+      [
+        "convex/schema.ts \u2192 convex/verseImages.ts",
+        379
+      ],
+      [
+        "convex/verseImages.ts \u2192 convex/verseImages.ts",
+        328
+      ],
+      [
+        "src/app/api/invoice/[id]/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+        319
+      ],
+      [
+        "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+        227
+      ],
+      [
+        "convex/feedback.ts \u2192 convex/schema.ts",
+        201
+      ],
+      [
+        "convex/cleanup.ts \u2192 convex/cleanup.ts",
+        200
+      ],
+      [
+        "src/lib/engine/corrections.ts \u2192 src/lib/engine/corrections.ts",
+        169
+      ],
+      [
+        "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+        152
+      ],
+      [
+        "src/app/api/public/images/books/[book]/chapters/route.ts \u2192 src/app/api/public/images/books/route.ts",
+        136
+      ],
+      [
+        "src/lib/engine/reference-adapters.ts \u2192 src/lib/image-evals/adapters.ts",
+        130
+      ],
+      [
+        "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+        103
+      ],
+      [
+        "src/lib/session.ts \u2192 src/lib/validate-env.ts",
+        96
+      ],
+      [
+        "convex/costs.ts \u2192 convex/costs.ts",
+        85
+      ],
+      [
+        "convex/schema.ts \u2192 convex/schema.ts",
+        82
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+        82
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+        80
+      ],
+      [
+        "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+        79
+      ],
+      [
+        "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+        78
+      ],
+      [
+        "convex/invoices.ts \u2192 convex/invoices.ts",
+        77
+      ],
+      [
+        "src/app/api/public/images/books/[book]/chapters/route.ts \u2192 src/app/api/public/images/route.ts",
+        76
+      ],
+      [
+        "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+        74
+      ],
+      [
+        "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+        71
+      ],
+      [
+        "convex/quotes.ts \u2192 convex/quotes.ts",
+        69
+      ],
+      [
+        "convex/invoices.ts \u2192 convex/sessions.ts",
+        69
+      ]
+    ],
+    "inclusiveFileCount": 443,
+    "inclusiveBytes": 3769732,
+    "inclusiveLines": 78901
+  },
+  "prior": {
+    "files": 254,
+    "tokens": 265394,
+    "repeated": 3637,
+    "window": 60,
+    "largest": [
+      [
+        "convex/sessions.ts \u2192 convex/sessions.ts",
+        445
+      ],
+      [
+        "convex/schema.ts \u2192 convex/verseImages.ts",
+        379
+      ],
+      [
+        "convex/verseImages.ts \u2192 convex/verseImages.ts",
+        328
+      ],
+      [
+        "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+        227
+      ],
+      [
+        "convex/feedback.ts \u2192 convex/schema.ts",
+        200
+      ],
+      [
+        "convex/cleanup.ts \u2192 convex/cleanup.ts",
+        198
+      ],
+      [
+        "src/lib/engine/corrections.ts \u2192 src/lib/engine/corrections.ts",
+        169
+      ],
+      [
+        "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+        149
+      ],
+      [
+        "src/lib/engine/reference-adapters.ts \u2192 src/lib/image-evals/adapters.ts",
+        130
+      ],
+      [
+        "convex/invoices.ts \u2192 convex/invoices.ts",
+        113
+      ],
+      [
+        "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+        103
+      ],
+      [
+        "convex/costs.ts \u2192 convex/costs.ts",
+        85
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+        80
+      ],
+      [
+        "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+        79
+      ],
+      [
+        "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+        78
+      ],
+      [
+        "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+        74
+      ],
+      [
+        "convex/guestAuth.ts \u2192 convex/sessions.ts",
+        72
+      ],
+      [
+        "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+        71
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+        70
+      ],
+      [
+        "convex/quotes.ts \u2192 convex/quotes.ts",
+        69
+      ],
+      [
+        "convex/analysis.ts \u2192 convex/schema.ts",
+        68
+      ],
+      [
+        "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+        68
+      ],
+      [
+        "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+        67
+      ],
+      [
+        "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+        66
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+        64
+      ]
+    ],
+    "inclusiveFileCount": 455,
+    "inclusiveBytes": 3592368,
+    "inclusiveLines": 65518
+  },
+  "after": {
+    "files": 254,
+    "tokens": 261817,
+    "repeated": 2083,
+    "window": 60,
+    "largest": [
+      [
+        "convex/schema.ts \u2192 convex/verseImages.ts",
+        187
+      ],
+      [
+        "convex/sessions.ts \u2192 convex/sessions.ts",
+        154
+      ],
+      [
+        "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+        145
+      ],
+      [
+        "convex/verseImages.ts \u2192 convex/verseImages.ts",
+        121
+      ],
+      [
+        "convex/invoices.ts \u2192 convex/invoices.ts",
+        113
+      ],
+      [
+        "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+        103
+      ],
+      [
+        "convex/costs.ts \u2192 convex/costs.ts",
+        85
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+        80
+      ],
+      [
+        "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+        79
+      ],
+      [
+        "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+        78
+      ],
+      [
+        "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+        74
+      ],
+      [
+        "convex/guestAuth.ts \u2192 convex/sessions.ts",
+        72
+      ],
+      [
+        "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+        71
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+        70
+      ],
+      [
+        "convex/quotes.ts \u2192 convex/quotes.ts",
+        69
+      ],
+      [
+        "convex/analysis.ts \u2192 convex/schema.ts",
+        68
+      ],
+      [
+        "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+        68
+      ],
+      [
+        "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+        67
+      ],
+      [
+        "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+        66
+      ],
+      [
+        "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+        64
+      ],
+      [
+        "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+        64
+      ],
+      [
+        "convex/quotes.ts \u2192 convex/schema.ts",
+        62
+      ],
+      [
+        "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+        62
+      ],
+      [
+        "src/app/api/invoice/[id]/route.ts \u2192 src/app/api/invoice/route.ts",
+        61
+      ]
+    ],
+    "inclusiveFileCount": 460,
+    "inclusiveBytes": 3590923,
+    "inclusiveLines": 65569
+  }
+}

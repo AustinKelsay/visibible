@@ -3,62 +3,29 @@ import { z } from "zod";
 const key = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const text = z.string().refine((value) => value.trim().length > 0, "Text must not be empty");
 const sourceNoteSchema = z.object({
-  kind: z.literal("footnote"),
-  reference: text,
-  source: z.url(),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  note: text,
+  kind: z.literal("footnote"), reference: text, source: z.url(), sha256: z.string().regex(/^[a-f0-9]{64}$/), note: text,
 }).strict();
-const unitSchema = z.object({
-  number: z.number().int().positive(),
-  text,
-  sourceNote: sourceNoteSchema.optional(),
-}).strict();
-
+const unitSchema = z.object({ number: z.number().int().positive(), text, sourceNote: sourceNoteSchema.optional() }).strict();
 export type WorkUnit = z.infer<typeof unitSchema>;
-export type WorkDivision = {
-  key: string;
-  label: string;
-  level: string;
-} & (
-  | { divisions: WorkDivision[]; units?: never }
-  | { units: WorkUnit[]; divisions?: never }
-);
-
+export type WorkDivision = { key: string; label: string; level: string; } & (
+  { divisions: WorkDivision[]; units?: never } | { units: WorkUnit[]; divisions?: never });
 const divisionSchema: z.ZodType<WorkDivision> = z.lazy(() => z.union([
   z.object({ key, label: text, level: text, divisions: z.array(divisionSchema).min(1) }).strict(),
   z.object({ key, label: text, level: text, units: z.array(unitSchema).min(1) }).strict(),
 ]));
-
 const workSchema = z.object({
-  schemaVersion: z.literal(1),
-  id: key,
-  title: text,
-  author: text,
-  language: text,
-  referenceText: z.object({
-    name: text,
-    source: z.url(),
-    credit: text,
-    sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  }).strict(),
+  schemaVersion: z.literal(1), id: key, title: text, author: text, language: text,
+  referenceText: z.object({ name: text, source: z.url(), credit: text, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   levels: z.array(text).min(2),
   // A template per leaf-division level supports works with optional intermediate levels.
-  referenceFormats: z.record(z.string(), text),
-  momentMode: z.enum(["unit", "reading-pass"]),
+  referenceFormats: z.record(z.string(), text), momentMode: z.enum(["unit", "reading-pass"]),
   divisions: z.array(divisionSchema).min(1),
 }).strict();
 
 export type WorkFile = z.infer<typeof workSchema>;
 export type ReferenceUnit = Readonly<{
-  id: string;
-  number: number;
-  text: string;
-  reference: string;
-  divisionId: string;
-  rootDivisionId: string;
-  position: number;
-  sourceNote?: Readonly<z.infer<typeof sourceNoteSchema>>;
+  id: string; number: number; text: string; reference: string; divisionId: string;
+  rootDivisionId: string; position: number; sourceNote?: Readonly<z.infer<typeof sourceNoteSchema>>;
 }>;
 
 function requireValue<T>(value: T | undefined, message: string): T {
@@ -66,23 +33,18 @@ function requireValue<T>(value: T | undefined, message: string): T {
   return value;
 }
 
-/** Parse an imported file once. Traversal order is the work's single reading order. */
 export function createWorkReader(input: unknown) {
   const work = workSchema.parse(input);
-  if (new Set(work.levels).size !== work.levels.length) {
-    throw new Error("Work level names must be unique");
-  }
+  if (new Set(work.levels).size !== work.levels.length) throw new Error("Work level names must be unique");
   const unitLevel = work.levels[work.levels.length - 1];
   const units: ReferenceUnit[] = [];
   const byId = new Map<string, ReferenceUnit>();
   const byReference = new Map<string, ReferenceUnit>();
   const identities = new Set<string>();
-
   function reserve(id: string) {
     if (identities.has(id)) throw new Error(`Duplicate positional identity: ${id}`);
     identities.add(id);
   }
-
   function visit(division: WorkDivision, path: string[], labels: Record<string, string>, parentLevel: number) {
     const level = work.levels.indexOf(division.level);
     if (level <= parentLevel || level >= work.levels.length - 1 || (path.length === 0 && level !== 0)) {
@@ -108,8 +70,7 @@ export function createWorkReader(input: unknown) {
       if (/[{}]/.test(reference)) throw new Error("Malformed reference format");
       if (byReference.has(reference)) throw new Error(`Duplicate reference: ${reference}`);
       const result = Object.freeze({
-        id, number: unit.number, text: unit.text, reference,
-        divisionId, rootDivisionId: segments[0], position: units.length,
+        id, number: unit.number, text: unit.text, reference, divisionId, rootDivisionId: segments[0], position: units.length,
         ...(unit.sourceNote ? { sourceNote: Object.freeze(unit.sourceNote) } : {}),
       });
       units.push(result);
@@ -117,14 +78,10 @@ export function createWorkReader(input: unknown) {
       byReference.set(reference, result);
     }
   }
-
   for (const division of work.divisions) visit(division, [], {}, -1);
-  // Do not expose mutable configuration to later moment validation.
   const momentMode = work.momentMode;
   return {
-    work,
-    momentMode,
-    units: Object.freeze(units),
+    work, momentMode, units: Object.freeze(units),
     getUnit(id: string): ReferenceUnit {
       return requireValue(byId.get(id), `Unknown unit: ${id}`);
     },

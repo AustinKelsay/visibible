@@ -1,19 +1,11 @@
-/**
- * IP-scoped rate limits for routes that do work before (or without) a session.
- * Fails open when Convex is unavailable so the route keeps its own error path.
- */
+/** IP-scoped rate limits for routes that do work before (or without) a session. */
 import { api } from "../../convex/_generated/api";
 import { getConvexClient, getConvexServerSecret } from "./convex-client";
 import type { RateLimitEndpoint } from "../../convex/rateLimit";
 
-export type RouteRateLimitResult =
-  | { allowed: true }
-  | { allowed: false; retryAfter: number };
+export type RouteRateLimitResult = { allowed: true } | { allowed: false; retryAfter: number };
 
-export async function checkIpRateLimit(
-  request: Request,
-  endpoint: RateLimitEndpoint
-): Promise<RouteRateLimitResult> {
+export async function checkIpRateLimit(request: Request, endpoint: RateLimitEndpoint): Promise<RouteRateLimitResult> {
   const convex = getConvexClient();
   if (!convex) return { allowed: true };
   let serverSecret: string;
@@ -31,14 +23,8 @@ export async function checkIpRateLimit(
     const identifier = clientIp === "unknown"
       ? `unknown:${await hashIp(`${request.headers.get("user-agent") ?? ""}\n${request.headers.get("accept-language") ?? ""}`)}`
       : await hashIp(clientIp);
-    const result = await convex.mutation(api.rateLimit.checkRateLimit, {
-      identifier,
-      endpoint,
-      serverSecret,
-    });
-    return result.allowed
-      ? { allowed: true }
-      : { allowed: false, retryAfter: result.retryAfter ?? 60 };
+    const result = await convex.mutation(api.rateLimit.checkRateLimit, { identifier, endpoint, serverSecret });
+    return result.allowed ? { allowed: true } : { allowed: false, retryAfter: result.retryAfter ?? 60 };
   } catch {
     return { allowed: true };
   }
@@ -47,6 +33,5 @@ export async function checkIpRateLimit(
 export function rateLimitedResponse(retryAfter: number): Response {
   return Response.json(
     { error: "Rate limit exceeded", message: "Too many requests. Please wait.", retryAfter },
-    { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } }
-  );
+    { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } });
 }

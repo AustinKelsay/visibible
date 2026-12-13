@@ -1,34 +1,22 @@
-/**
- * Prompts and output schemas for the reading pass (#169, spec #165 §2).
- *
- * Every instruction is generic: none names a character, place, era or episode of any work, so
- * nothing here can nudge a draft brief toward one work. Output schemas are zod objects; their
- * JSON-schema form is sent to the provider as the response format. Model-output schemas use no
- * optional fields, because strict providers require every property.
- */
+// Prompts and output schemas for the reading pass (#169, spec #165 §2). Model-output schemas use no optional fields, because
+// strict providers require every property.
 import { z } from "zod";
 
 const text = z.string();
 const ids = z.array(z.string());
-
 export const ENTITY_KINDS = ["person", "group", "divine", "animal", "other"] as const;
-
 export const divisionOutputSchema = z.object({
   characters: z.array(z.object({
     id: text, name: text, aliases: ids, kind: z.enum(ENTITY_KINDS), note: text, same_person_as: text,
   }).strict()),
   locations: z.array(z.object({ id: text, name: text, aliases: ids, note: text }).strict()),
-  sections: z.array(z.object({
-    start: text, end: text, title: text, setting: ids, on_stage: ids, mentioned_only: ids,
-  }).strict()),
+  sections: z.array(z.object({ start: text, end: text, title: text, setting: ids, on_stage: ids, mentioned_only: ids }).strict()),
   brief: z.object({
-    tone: text,
-    depiction_rules: ids,
+    tone: text, depiction_rules: ids,
     era: z.object({ name: text, people: text, dress: text, buildings_and_objects: text, technology: text }).strict(),
   }).strict(),
 }).strict();
 export type DivisionOutput = z.infer<typeof divisionOutputSchema>;
-
 export const DIVISION_SYSTEM = `You are the reading pass of an illustration engine. You read one large division of a work (a whole text such as a scripture, a novel or a story collection) and return its skeleton as JSON. The engine later draws pictures of the text's moments, so for every stretch of text it needs to know who is on stage and where, and it needs a draft brief for illustrators.
 
 The text comes as numbered units. Each unit line starts with its id in square brackets, for example \`[3-14]\` or \`[12]\`. Lines starting with \`##\` are headings, not units.
@@ -65,19 +53,11 @@ export function granularityInstruction(unitCount: number, unitsPerSection: numbe
     "but do split long speeches, lists, sets of instructions and law codes wherever the topic changes.";
 }
 
-const rulingClusterSchema = z.object({
-  name: text, kind: z.enum([...ENTITY_KINDS, "place"]), note: text, members: ids,
-}).strict();
-
+const rulingClusterSchema = z.object({ name: text, kind: z.enum([...ENTITY_KINDS, "place"]), note: text, members: ids }).strict();
 export const rulingOutputSchema = z.object({
-  groups: z.array(z.object({
-    group: z.number().int(),
-    clusters: z.array(rulingClusterSchema),
-  }).strict()),
+  groups: z.array(z.object({ group: z.number().int(), clusters: z.array(rulingClusterSchema) }).strict()),
 }).strict();
 export type RulingOutput = z.infer<typeof rulingOutputSchema>;
-
-/** Constrain provider output to each numbered group's own keys, including overlapping groups. */
 export function rulingSchemaForGroups(groups: Array<{ group: number; members: string[] }>) {
   const options = groups.map(({ group, members }) => {
     if (!members.length) throw new Error("A ruling group must have members");
@@ -94,16 +74,13 @@ export function rulingSchemaForGroups(groups: Array<{ group: number; members: st
 export const RULING_SYSTEM = `You rule on candidate groups of cast entries from the reading pass of one work. Code has grouped entries from the work's divisions that share a name, a title or an alias. For each group you get its entries: a member key ("division:character:id" or "division:location:id"), name, kind, aliases, note, and the sections where each appears. A group may also carry a hint line from a reference index of the work saying how many distinct individuals bear that name in these divisions; use it as evidence, not as an order.
 
 For each numbered group, split its entries into clusters, one cluster per individual (or per place). Groups may overlap because one entry has several names; rule on every group separately using the exact group number shown, not a new local index. Never copy a member key into a group where it is not listed. The divisions are parts of one work, so the same individual or place appearing in several divisions is one cluster: join entries from different divisions whenever their notes, roles, relations and places agree. A different narrator, title, age or portrayal does not make the same individual a different person. Keep entries apart only when they are different individuals: never join entries on a shared name alone when their notes describe different people, and two holders of the same title in different times are different individuals. A disguise, an assumed name or a description that the notes say belongs to a named individual joins that individual's cluster. Give each cluster a name, a kind, and a one-line note saying who this is and how to tell them apart from the others in the group. Every member key of each group must appear in exactly one of that group's clusters.`;
-
 export const briefOutputSchema = z.object({
-  tone: text,
-  depiction_rules: ids,
+  tone: text, depiction_rules: ids,
   eras: z.array(z.object({ name: text, people: text, dress: text, buildings_and_objects: text, technology: text }).strict()),
   assignments: z.array(z.object({ first_section: text, last_section: text, era: text }).strict()),
   style_set: z.array(z.object({ style_id: text, reason: text }).strict()),
 }).strict();
 export type BriefOutput = z.infer<typeof briefOutputSchema>;
-
 export const BRIEF_SYSTEM = `You draft the work brief for an illustration engine: one page that tells every illustrator how this whole work looks and feels. You get the work's title and author, the draft briefs the reading pass wrote for each of its divisions, the ordered list of the work's story sections (id, division, title), and the library of art styles the engine already offers (id and a one-line description each).
 
 Return:
@@ -116,19 +93,16 @@ Return:
 The brief holds only what is true for the whole work or a whole era. One person or place is described in the cast, not here. One episode's look belongs to its section, not here. Do not write rules or era lines about a single character, place or episode.
 
 Keep the tone, rules and eras under 300 words in total, and keep each era's four lines short: the tone, the rules and one era together must fit in about 1,000 characters.`;
-
 export const momentsOutputSchema = z.object({
   moments: z.array(z.object({ section_start: text, start: text, end: text, summary: text }).strict()),
 }).strict();
 export type MomentsOutput = z.infer<typeof momentsOutputSchema>;
-
 export const MOMENTS_SYSTEM = `You split the story sections of one division of a prose work into moments for an illustration engine, which draws one picture per moment.
 
 The text comes as numbered paragraphs: each line starts with its id in square brackets and its word count in parentheses, for example \`[12] (34w)\`. After the text you get the division's story sections, each with its first and last paragraph id.
 
 Return moments, in order. A moment is a run of consecutive paragraphs that is one beat you can picture: one place, one continuous action or exchange, seen at one instant. Aim for roughly 100 to 400 words per moment, using the word counts given; a moment may be shorter when the beat is a single striking paragraph, and may run past 400 only when one unbroken exchange cannot be cut. Very short paragraphs (lines of dialogue) join their neighbours. Moments tile every section: each paragraph belongs to exactly one moment, moments never cross a section boundary, and together they cover every paragraph of every section with no gaps and no overlaps. Give each moment its first and last paragraph id, the section it lies in (by its first paragraph id), and a one-line summary of what you would see in the picture: who is there, where, doing what. Do not quote the text.`;
 
-/** The provider's strict response format for a zod output schema. */
 export function responseSchema(schema: z.ZodType): Record<string, unknown> {
   const json = z.toJSONSchema(schema) as Record<string, unknown>;
   delete json.$schema;

@@ -126,14 +126,14 @@ vi.mock("@/lib/chat-models", () => ({
 }));
 vi.mock("@/lib/scripture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scripture")>()),
-  getChapter: vi.fn(async () => ({
+  readChapter: vi.fn(async () => ({
     bookId: "JHN", bookName: "John", chapter: 1, translationId: "web", translationName: "World English Bible",
     verses: [1, 2, 3, 4, 5, 6].map((verse) => ({ bookId: "JHN", bookName: "John", chapter: 1, verse, text: `Verse ${verse}.` })),
   })),
 }));
 
 const { POST } = await import("../../chat/route");
-const { getChapter } = await import("@/lib/scripture");
+const { readChapter } = await import("@/lib/scripture");
 const { POST: QUOTE } = await import("../../chat/quote/route");
 
 const request = (path = "/api/chat") => new Request(`http://localhost:3000${path}`, { method: "POST", headers: { "Content-Type": "application/json" } });
@@ -234,7 +234,7 @@ describe("what is stored", () => {
 
   it("neither serves nor stores an answer written without the passage's text", async () => {
     mockState.freeAnswer = { allowed: true, remaining: 19 };
-    vi.mocked(getChapter).mockResolvedValueOnce(null);
+    vi.mocked(readChapter).mockResolvedValueOnce(null);
     await ask(turn("What does John 1:5 mean?"));
     expect(calls("storedGet")).toHaveLength(0);
     expect(calls("storedSave")).toHaveLength(0);

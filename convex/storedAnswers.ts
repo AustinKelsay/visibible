@@ -1,18 +1,10 @@
-/**
- * Stored answers to Ask's suggested questions (#505). The first complete answer to a suggested question about a verse
- * is kept and served to every later reader who asks the same one, until it is replaced: by a reader's fresh answer,
- * by age (30 days), by a change of model, rules or Scripture (the key), or by the owner.
- */
+/** Stored answers to Ask's suggested questions (#505). */
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { validateServerSecret } from "./_helpers/auth";
 
-/** A stored answer older than this is not served; the next question replaces it. */
 export const STORED_ANSWER_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-
 const current = (createdAt: number, now: number) => now - createdAt < STORED_ANSWER_MAX_AGE_MS;
-
-/** The stored answer for a key, when there is a current one. */
 export const get = query({
   args: { key: v.string(), serverSecret: v.string() },
   handler: async (ctx, args) => {
@@ -40,7 +32,6 @@ export const present = query({
   },
 });
 
-/** Store a complete answer, replacing any answer under the same key. */
 export const save = mutation({
   args: {
     key: v.string(), reference: v.string(), translation: v.string(), question: v.string(), model: v.string(), answer: v.string(),
@@ -58,10 +49,7 @@ export const save = mutation({
   },
 });
 
-/**
- * The owner's removal of every stored answer for a verse ("John 1:5"), in every translation and model. Run with
- * `convex run --prod storedAnswers:removeForReference '{"reference": "John 1:5", "serverSecret": "…"}'`.
- */
+/** The owner's removal of every stored answer for a verse ("John 1:5"), in every translation and model. */
 export const removeForReference = mutation({
   args: { reference: v.string(), serverSecret: v.string() },
   handler: async (ctx, args) => {
@@ -72,7 +60,6 @@ export const removeForReference = mutation({
   },
 });
 
-/** Delete stored answers past their age. */
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {

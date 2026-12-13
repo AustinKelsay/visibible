@@ -1,0 +1,413 @@
+{
+  "method": "See ../V3-delivery.md for controls and limitations. All byte counts include the starting verse and any lookahead. Snapshots follow forced garbage collection.",
+  "pacedStandalone": [
+    {
+      "version": "before",
+      "turnCount": 8,
+      "medianMs": 429.5,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 9,
+        "revalidated": 0,
+        "bytes": 1332681
+      },
+      "snapshots": [
+        {
+          "usedSize": 4083584,
+          "embedderHeapUsedSize": 1224648,
+          "backingStorageSize": 632364,
+          "documents": 1,
+          "nodes": 296,
+          "jsEventListeners": 170,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 4869620,
+          "embedderHeapUsedSize": 1245360,
+          "backingStorageSize": 635794,
+          "documents": 1,
+          "nodes": 295,
+          "jsEventListeners": 173,
+          "images": 1,
+          "preloads": 1
+        }
+      ],
+      "turnMs": [
+        812,
+        431,
+        373,
+        428,
+        874,
+        409,
+        381,
+        520
+      ],
+      "repeatVisit": {
+        "network": 1,
+        "revalidated": 1,
+        "bytes": 920
+      }
+    },
+    {
+      "version": "after",
+      "turnCount": 8,
+      "medianMs": 19.5,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 10,
+        "revalidated": 0,
+        "bytes": 1510415
+      },
+      "snapshots": [
+        {
+          "usedSize": 4113248,
+          "embedderHeapUsedSize": 1232616,
+          "backingStorageSize": 632662,
+          "documents": 1,
+          "nodes": 299,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 3
+        },
+        {
+          "usedSize": 4790280,
+          "embedderHeapUsedSize": 1302952,
+          "backingStorageSize": 636486,
+          "documents": 1,
+          "nodes": 297,
+          "jsEventListeners": 175,
+          "images": 1,
+          "preloads": 3
+        }
+      ],
+      "turnMs": [
+        22,
+        19,
+        21,
+        23,
+        14,
+        20,
+        18,
+        17
+      ],
+      "repeatVisit": {
+        "network": 0,
+        "revalidated": 0,
+        "bytes": 0
+      }
+    },
+    {
+      "version": "after",
+      "turnCount": 8,
+      "medianMs": 20.0,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 10,
+        "revalidated": 0,
+        "bytes": 1510415
+      },
+      "snapshots": [
+        {
+          "usedSize": 4113228,
+          "embedderHeapUsedSize": 1237080,
+          "backingStorageSize": 632662,
+          "documents": 1,
+          "nodes": 299,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 3
+        },
+        {
+          "usedSize": 4792108,
+          "embedderHeapUsedSize": 1315856,
+          "backingStorageSize": 636486,
+          "documents": 1,
+          "nodes": 297,
+          "jsEventListeners": 175,
+          "images": 1,
+          "preloads": 3
+        }
+      ],
+      "turnMs": [
+        19,
+        22,
+        21,
+        17,
+        17,
+        23,
+        13,
+        22
+      ],
+      "repeatVisit": {
+        "network": 0,
+        "revalidated": 0,
+        "bytes": 0
+      }
+    },
+    {
+      "version": "before",
+      "turnCount": 8,
+      "medianMs": 413.0,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 9,
+        "revalidated": 0,
+        "bytes": 1332681
+      },
+      "snapshots": [
+        {
+          "usedSize": 4113312,
+          "embedderHeapUsedSize": 1249760,
+          "backingStorageSize": 632370,
+          "documents": 1,
+          "nodes": 296,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 4913344,
+          "embedderHeapUsedSize": 1256696,
+          "backingStorageSize": 635800,
+          "documents": 1,
+          "nodes": 295,
+          "jsEventListeners": 175,
+          "images": 1,
+          "preloads": 1
+        }
+      ],
+      "turnMs": [
+        269,
+        463,
+        393,
+        430,
+        365,
+        410,
+        416,
+        528
+      ],
+      "repeatVisit": {
+        "network": 1,
+        "revalidated": 1,
+        "bytes": 920
+      }
+    }
+  ],
+  "rapidStandalone": [
+    {
+      "version": "before",
+      "turnCount": 180,
+      "medianMs": 29.0,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 167,
+        "revalidated": 136,
+        "bytes": 6464025
+      },
+      "snapshots": [
+        {
+          "usedSize": 4087116,
+          "embedderHeapUsedSize": 1227984,
+          "backingStorageSize": 632364,
+          "documents": 1,
+          "nodes": 296,
+          "jsEventListeners": 170,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 5126608,
+          "embedderHeapUsedSize": 1367344,
+          "backingStorageSize": 640972,
+          "documents": 1,
+          "nodes": 292,
+          "jsEventListeners": 170,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 5213964,
+          "embedderHeapUsedSize": 1454584,
+          "backingStorageSize": 638800,
+          "documents": 1,
+          "nodes": 292,
+          "jsEventListeners": 170,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 5394836,
+          "embedderHeapUsedSize": 1515104,
+          "backingStorageSize": 638800,
+          "documents": 1,
+          "nodes": 292,
+          "jsEventListeners": 170,
+          "images": 1,
+          "preloads": 1
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "turnCount": 180,
+      "medianMs": 14.0,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 32,
+        "revalidated": 0,
+        "bytes": 6570211
+      },
+      "snapshots": [
+        {
+          "usedSize": 4113148,
+          "embedderHeapUsedSize": 1233392,
+          "backingStorageSize": 632662,
+          "documents": 1,
+          "nodes": 299,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 3
+        },
+        {
+          "usedSize": 5034712,
+          "embedderHeapUsedSize": 1456720,
+          "backingStorageSize": 641687,
+          "documents": 1,
+          "nodes": 294,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 3
+        },
+        {
+          "usedSize": 5127068,
+          "embedderHeapUsedSize": 1525776,
+          "backingStorageSize": 641664,
+          "documents": 1,
+          "nodes": 294,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 3
+        },
+        {
+          "usedSize": 5246336,
+          "embedderHeapUsedSize": 1582168,
+          "backingStorageSize": 641664,
+          "documents": 1,
+          "nodes": 294,
+          "jsEventListeners": 172,
+          "images": 1,
+          "preloads": 3
+        }
+      ]
+    }
+  ],
+  "rapidConnected": [
+    {
+      "version": "before",
+      "turnCount": 180,
+      "medianMs": 32.0,
+      "rechecksAfterDecode": 100,
+      "media": {
+        "network": 64,
+        "revalidated": 0,
+        "bytes": 6182465
+      },
+      "snapshots": [
+        {
+          "usedSize": 9153756,
+          "embedderHeapUsedSize": 2144640,
+          "backingStorageSize": 27435570,
+          "documents": 1,
+          "nodes": 379,
+          "jsEventListeners": 482,
+          "images": 1,
+          "preloads": 2
+        },
+        {
+          "usedSize": 10339928,
+          "embedderHeapUsedSize": 2486272,
+          "backingStorageSize": 27444108,
+          "documents": 1,
+          "nodes": 375,
+          "jsEventListeners": 482,
+          "images": 1,
+          "preloads": 2
+        },
+        {
+          "usedSize": 10476072,
+          "embedderHeapUsedSize": 2539224,
+          "backingStorageSize": 27444108,
+          "documents": 1,
+          "nodes": 375,
+          "jsEventListeners": 482,
+          "images": 1,
+          "preloads": 2
+        },
+        {
+          "usedSize": 10866892,
+          "embedderHeapUsedSize": 2564376,
+          "backingStorageSize": 27444273,
+          "documents": 1,
+          "nodes": 375,
+          "jsEventListeners": 482,
+          "images": 1,
+          "preloads": 2
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "turnCount": 180,
+      "medianMs": 12.0,
+      "rechecksAfterDecode": 0,
+      "media": {
+        "network": 35,
+        "revalidated": 0,
+        "bytes": 6354917
+      },
+      "snapshots": [
+        {
+          "usedSize": 9548844,
+          "embedderHeapUsedSize": 2167320,
+          "backingStorageSize": 27497020,
+          "documents": 1,
+          "nodes": 379,
+          "jsEventListeners": 484,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 10414832,
+          "embedderHeapUsedSize": 2310096,
+          "backingStorageSize": 27508521,
+          "documents": 1,
+          "nodes": 374,
+          "jsEventListeners": 484,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 10546780,
+          "embedderHeapUsedSize": 2382272,
+          "backingStorageSize": 27508521,
+          "documents": 1,
+          "nodes": 374,
+          "jsEventListeners": 484,
+          "images": 1,
+          "preloads": 1
+        },
+        {
+          "usedSize": 10742652,
+          "embedderHeapUsedSize": 2417640,
+          "backingStorageSize": 27508521,
+          "documents": 1,
+          "nodes": 374,
+          "jsEventListeners": 484,
+          "images": 1,
+          "preloads": 1
+        }
+      ]
+    }
+  ]
+}

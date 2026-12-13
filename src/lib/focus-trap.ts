@@ -1,13 +1,8 @@
 import type { KeyboardEvent } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 const isRadio = (item: HTMLElement): item is HTMLInputElement => item instanceof HTMLInputElement && item.type === "radio";
 
-/**
- * The container's Tab stops, in order. A control hidden at this size (a phone-only close button on a computer) is
- * skipped, and a named radio group is one stop, as in the browser: its checked radio, or its first when none is checked.
- */
 export function tabbableIn(container: HTMLElement): HTMLElement[] {
   const items = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((item) => {
     for (let node: HTMLElement | null = item; node && node !== container; node = node.parentElement) {

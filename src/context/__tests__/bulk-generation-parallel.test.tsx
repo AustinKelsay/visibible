@@ -4,10 +4,11 @@
  * Painting four verses at once (#530): stopping, binding, credits, pause messages and the run lock with workers in
  * flight. Each case drives the real coordinator with a stubbed image route and Convex.
  */
-import { act, useEffect, useSyncExternalStore } from "react";
+import { act, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { BulkGenerationProvider, useBulkGeneration } from "@/context/bulk-generation-context";
+import { BulkGenerationProvider } from "@/context/bulk-generation-context";
+import { mountBulk, type Controls } from "./mount-bulk";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const mocks = vi.hoisted(() => ({
@@ -41,12 +42,7 @@ function publishServerJob(overrides: Record<string, unknown>) {
   subscribers.forEach((listener) => listener());
 }
 
-let bulk: ReturnType<typeof useBulkGeneration>;
-function Probe() {
-  const value = useBulkGeneration();
-  useEffect(() => { bulk = value; });
-  return null;
-}
+let bulk: Controls;
 const success = () => Response.json({ creditsCost: 2, engine: "generic" });
 const refuse = (status: number, error: string, extra = {}) => Response.json({ error, ...extra }, { status });
 const spyFetch = (responder: (order: number) => Response | Promise<Response>) =>
@@ -60,7 +56,7 @@ const orders = () => sent.map((request) => Number(request.requestId.at(-1)));
 const lock = () => localStorage.getItem("bulk-gen-lock-bulk-1");
 const started = async (count: number) => {
   const root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   await act(async () => {
     await bulk.startBulkGeneration({
       scope: { type: "chapters", count: 1 }, scopeLabel: "Genesis 1", estimatedTotalCredits: count * 2, translation: "web",
@@ -122,6 +118,28 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("picks up a queued verse with Contents closed without resetting the reader", async () => {
+  spyFetch(success);
+  mocks.client.query.mockResolvedValue([{ verseId: "verse-0", reference: "Genesis 1:1", order: 0, status: "queued" }]);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<BulkGenerationProvider><input aria-label="Question" /></BulkGenerationProvider>));
+    const field = container.querySelector("input")!;
+    field.value = "Keep my question";
+    expect(sent).toEqual([]);
+    await act(async () => publishServerJob({
+      status: "active", totalVerses: 1, completedCount: 0, failedCount: 0, totalCreditsUsed: 0, pausedReason: undefined,
+    }));
+    await act(async () => vi.dynamicImportSettled());
+    await wait(() => expect(orders()).toEqual([0]));
+    expect(container.querySelector("input")?.value).toBe("Keep my question");
+  } finally {
+    await act(async () => root.unmount());
+    mocks.client.query.mockReset();
+  }
 });
 
 it("sends nothing more when Stop is pressed while a rate limit is waited out", async () => {
@@ -241,6 +259,56 @@ it("holds the run lock after a failed claim until every verse in flight has sett
   await act(async () => root.unmount());
 });
 
+it("restores the last in-flight verse across three pages with gaps and tied orders", async () => {
+  const rows = Array.from({ length: 201 }, (_, i) => ({
+    order: Math.floor(i / 3) * 5, verseId: `verse-${i}`, reference: `Verse ${i}`, status: i === 200 ? "generating" : "completed",
+  }));
+  mocks.client.query.mockImplementation(async (_, { fromOrder = 0, limit, offset }) =>
+    rows.filter(row => row.order >= fromOrder).slice(offset, offset + limit));
+  const root = createRoot(document.createElement("div"));
+  try {
+    // Another tab owns this job. Reflect its progress without reclaiming its verse.
+    localStorage.setItem("bulk-gen-lock-bulk-1", JSON.stringify({ owner: "other", expiresAt: Date.now() + 60_000 }));
+    publishServerJob({ status: "active", totalVerses: 201, completedCount: 200, failedCount: 0 });
+    await mountBulk(root, value => { bulk = value; });
+    expect(bulk.state.currentVerseReference).toBe("Verse 200");
+    expect(mocks.mutation.mock.calls.length).toBe(0);
+    expect(mocks.client.query.mock.calls.map(([, args]) => [args.fromOrder, args.offset])).toEqual([[undefined, 0], [165, 1], [330, 2]]);
+  } finally {
+    await act(async () => root.unmount());
+    mocks.client.query.mockReset();
+  }
+});
+
+it("uses the running queue through progress updates without downloading it again", async () => {
+  const last = deferred<Response>();
+  spyFetch(order => order === 3 ? last.promise : success());
+  mocks.client.query.mockResolvedValue([]);
+  const root = await started(4);
+  try {
+    await wait(() => expect(orders()).toEqual([0, 1, 2, 3]));
+    mocks.client.query.mockClear();
+    for (const count of [1, 2, 3]) {
+      await act(async () => publishServerJob({
+        status: "active", completedCount: count, failedCount: 0, totalCreditsUsed: count * 2, pausedReason: undefined,
+      }));
+    }
+    expect(bulk.state.completedCount).toBe(3);
+    expect(mocks.client.query.mock.calls.length).toBe(0);
+    await act(async () => bulk.pauseBulkGeneration());
+    await act(async () => bulk.resumeBulkGeneration());
+    const active = { status: "active", completedCount: 3, failedCount: 0, totalCreditsUsed: 6, pausedReason: undefined };
+    await act(async () => publishServerJob(active));
+    await act(async () => publishServerJob({ ...active, updatedAt: Date.now() }));
+    expect(mocks.client.query.mock.calls.length).toBe(1);
+    await act(async () => last.resolve(success()));
+    expect(bulk.state).toMatchObject({ status: "completed", completedCount: 4, totalCreditsUsed: 8 });
+  } finally {
+    await act(async () => root.unmount());
+    mocks.client.query.mockReset();
+  }
+});
+
 it("keeps a pause's message through the progress that verses still painting write after it", async () => {
   const second = deferred<Response>();
   const third = deferred<Response>();
@@ -286,6 +354,25 @@ it("sends no further poll for a verse still running elsewhere once Stop is press
   await act(async () => {});
   expect(orders()).toEqual([0]);
   await act(async () => root.unmount());
+});
+
+it("does not overwrite another tab's lease when a delayed heartbeat wakes up", async () => {
+  const pending = deferred<Response>();
+  spyFetch(() => pending.promise);
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const root = await started(2);
+  try {
+    const replacement = JSON.stringify({ owner: "replacement", expiresAt: Date.now() + 15000 });
+    localStorage.setItem("bulk-gen-lock-bulk-1", replacement);
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(lock()).toBe(replacement);
+    await act(async () => pending.resolve(success()));
+    expect(orders()).toEqual([0]);
+  } finally {
+    await act(async () => pending.resolve(success()));
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
 });
 
 it("leaves a verse alone after the run lock passes to another tab during a rate-limit wait", async () => {
@@ -620,7 +707,7 @@ it("paints eight at once for the owner (#552)", async () => {
 
 it("shows a reloaded job's pause message from its stored reason (#552)", async () => {
   const root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   await act(async () => publishServerJob({ status: "paused", pausedReason: "daily_limit" }));
   expect(bulk.state.errorMessage).toBe("This session has reached today's spending limit. Resume tomorrow to paint the rest.");
   await act(async () => publishServerJob({ status: "paused", pausedReason: undefined }));

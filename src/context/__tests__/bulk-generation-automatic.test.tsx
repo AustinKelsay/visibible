@@ -5,10 +5,10 @@
  * the server so, and the server quotes it and requires the whole estimate.
  */
 
-import { act, useEffect } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { BulkGenerationProvider, useBulkGeneration } from "@/context/bulk-generation-context";
+import { mountBulk, type Controls } from "./mount-bulk";
 import { offerAdvancedSettings, resetAdvancedSettingsForTests, setAdvancedSetting } from "@/lib/advanced-settings";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/image-models";
 
@@ -27,14 +27,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@/context/session-context", () => ({ useSession: () => ({ sid: "guest", credits: 100 }) }));
 vi.mock("@/components/convex-client-provider", () => ({ useConvexEnabled: () => true }));
 
-let start: ReturnType<typeof useBulkGeneration>["startBulkGeneration"];
-let status = "";
-let message: string | null = null;
-function Probe() {
-  const bulk = useBulkGeneration();
-  useEffect(() => { start = bulk.startBulkGeneration; status = bulk.state.status; message = bulk.state.errorMessage; });
-  return null;
-}
+let bulk: Controls;
 
 const sent: Array<Record<string, unknown>> = [];
 beforeEach(() => {
@@ -58,16 +51,16 @@ afterEach(() => vi.unstubAllGlobals());
 it("submits each bulk item as automatic generation with its stable request id, and completes the job", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   await act(async () => {
-    await start({
+    await bulk.startBulkGeneration({
       scope: { type: "chapter" } as never, scopeLabel: "Genesis 1", estimatedTotalCredits: 4,
       queue: [{ verseId: "genesis-1-1", reference: "Genesis 1:1", order: 0 }, { verseId: "genesis-1-2", reference: "Genesis 1:2", order: 1 }] as never,
       modelId: "test-model", aspectRatio: "16:9", resolution: "1K", translation: "web",
     });
   });
   await vi.waitFor(() => expect(sent).toHaveLength(2));
-  await act(async () => { await vi.waitFor(() => expect(status).toBe("completed")); });
+  await act(async () => { await vi.waitFor(() => expect(bulk.state.status).toBe("completed")); });
   expect(sent).toMatchObject([
     { automatic: true, reference: "Genesis 1:1", requestId: "bulk-bulk-1-0", style: "classical" },
     // The first accepted item binds the job to its engine.
@@ -84,22 +77,22 @@ it("pauses the job when images are unavailable, requeuing the verse with its req
   }));
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   await act(async () => {
-    await start({
+    await bulk.startBulkGeneration({
       scope: { type: "chapter" } as never, scopeLabel: "Genesis 1", estimatedTotalCredits: 4,
       // Genesis 1:1 spent one request id in an earlier outage.
       queue: [{ verseId: "genesis-1-1", reference: "Genesis 1:1", order: 0, attempt: 1 }, { verseId: "genesis-1-2", reference: "Genesis 1:2", order: 1 }] as never,
       modelId: "test-model", aspectRatio: "16:9", resolution: "1K", translation: "web",
     });
   });
-  await act(async () => { await vi.waitFor(() => expect(status).toBe("blocked")); });
+  await act(async () => { await vi.waitFor(() => expect(bulk.state.status).toBe("blocked")); });
   // One request, under the item's next id; the second verse is never sent and nothing is retried.
   expect(sent).toMatchObject([{ reference: "Genesis 1:1", requestId: "bulk-bulk-1-0-a1" }]);
   expect(mutation).toHaveBeenCalledWith(expect.objectContaining({ verseId: "genesis-1-1", status: "queued", expectedCurrentStatus: "generating", spentRequest: true }));
   expect(mutation).toHaveBeenCalledWith(expect.objectContaining({ id: "bulk-1", reason: "images_unavailable" }));
   expect(mutation).not.toHaveBeenCalledWith(expect.objectContaining({ status: "failed" }));
-  expect(message).toBe("Images are temporarily unavailable. The job is paused; resume when painting is back.");
+  expect(bulk.state.errorMessage).toBe("Images are temporarily unavailable. The job is paused; resume when painting is back.");
   await act(async () => root.unmount());
 });
 
@@ -108,10 +101,10 @@ it("paints with the reader's Advanced image settings when the caller names none"
   offerAdvancedSettings("aspectRatio");
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   await act(async () => { setAdvancedSetting("aspectRatio", "21:9"); });
   await act(async () => {
-    await start({
+    await bulk.startBulkGeneration({
       scope: { type: "chapters", count: 1 }, scopeLabel: "Unpainted verses of Genesis 1", estimatedTotalCredits: 4,
       queue: [{ verseId: "genesis-1-1", reference: "Genesis 1:1", order: 0 }, { verseId: "genesis-1-2", reference: "Genesis 1:2", order: 1 }],
       translation: "web",
@@ -131,14 +124,14 @@ const painted = () => reply(200, { creditsCost: 2, engine: "generic", imageUrl: 
 // Each poll flushes React with an empty act, so the job's state is seen as soon as it changes.
 const settlesTo = (expected: string) => vi.waitFor(async () => {
   await act(async () => {});
-  expect(status).toBe(expected);
+  expect(bulk.state.status).toBe(expected);
 });
 async function paint(count: number) {
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   await act(async () => {
-    await start({
+    await bulk.startBulkGeneration({
       scope: { type: "chapters", count: 1 }, scopeLabel: "Unpainted verses of Genesis 1", estimatedTotalCredits: count * 2,
       queue: queueOf(count), modelId: "test-model", aspectRatio: "16:9", resolution: "1K", translation: "web",
     });

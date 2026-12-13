@@ -10,7 +10,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createUIMessageStreamResponse, type UIMessageChunk } from "ai";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import VersePage from "./verse-fixture";
 import { clearBibleApiCache } from "@/lib/bible-api";
 import { DEFAULT_CHAT_MODEL } from "@/lib/chat-models";
 import { trackAskOpened, trackAskQuestionSent, trackCreditsInsufficient } from "@/lib/analytics";
@@ -18,13 +18,13 @@ import { trackAskOpened, trackAskQuestionSent, trackCreditsInsufficient } from "
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const push = vi.fn();
-const session = { tier: "paid" as "paid" | "admin", credits: 100, isLoading: false, buyCredits: vi.fn() };
+const session = { guestSid: "guest" as string | null, sid: "guest" as string | null, tier: "paid" as "paid" | "admin", credits: 100, isLoading: false, buyCredits: vi.fn() };
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => "web" }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/john/1/5",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
@@ -142,7 +142,7 @@ beforeEach(() => {
   clearBibleApiCache();
   sessionStorage.clear();
   vi.clearAllMocks();
-  Object.assign(session, { tier: "paid", credits: 100 });
+  Object.assign(session, { guestSid: "guest", sid: "guest", isLoading: false, tier: "paid", credits: 100 });
   quoteRequests = [];
   chatRequests = [];
   answers = [];
@@ -177,6 +177,48 @@ afterEach(() => {
 });
 
 describe("asking at the foot of the words page", () => {
+  it("waits for the guest before pricing and sends a waiting question with the first valid quote", async () => {
+    Object.assign(session, { guestSid: null, sid: null, isLoading: true, credits: 0 });
+    await openVerse();
+    expect(quoteRequests).toHaveLength(0);
+    await click(button("What does John 1:5 mean?", wordsPage()));
+    expect(chatRequests).toHaveLength(0);
+    expect(session.buyCredits).not.toHaveBeenCalled();
+    Object.assign(session, { guestSid: "first", sid: "first", isLoading: false, credits: 100 });
+    await openVerse();
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(chatRequests.map(request => request.quoteId)).toEqual(["quote-1"]);
+    expect(chatRequests[0].messages[0].parts[0].text).toBe("What does John 1:5 mean?");
+  });
+
+  it("preserves an unsent question while the same guest’s wallet reconnects", async () => {
+    await openVerse();
+    await type(field("Ask about John 1:5"), "A draft");
+    Object.assign(session, { sid: null, isLoading: true, credits: 0 });
+    await openVerse();
+    Object.assign(session, { sid: "guest", isLoading: false, credits: 100 });
+    await openVerse();
+    expect(field("Ask about John 1:5").value).toBe("A draft");
+    expect(chatRequests).toHaveLength(0);
+  });
+
+  it("leaves the previous guest’s conversation and unsent question behind on the same verse", async () => {
+    await openVerse();
+    await click(button("What does John 1:5 mean?", wordsPage()));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await beginAnswer();
+    await writeAnswer("The previous guest’s answer.", { finish: true });
+    await type(field("Ask a follow-up about John 1:5"), "A private draft");
+    session.guestSid = session.sid = "another";
+    await openVerse();
+    expect(field("Ask about John 1:5").value).toBe("");
+    expect(askPage()).toBeNull();
+    await click(button("Why does John 1:5 matter?", wordsPage()));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(chatRequests.at(-1)?.messages).toHaveLength(1);
+    expect(chatRequests.at(-1)?.messages[0].parts[0].text).toBe("Why does John 1:5 matter?");
+  });
+
   it("offers question topics, opening on Meaning with the two usual questions first, and a field with the quoted price", async () => {
     await openVerse();
     const words = wordsPage();
@@ -197,7 +239,7 @@ describe("asking at the foot of the words page", () => {
     await openVerse();
     await click(button("What does John 1:5 mean?", wordsPage()));
 
-    expect(chatRequests).toHaveLength(1);
+    await vi.waitFor(() => expect(chatRequests).toHaveLength(1));
     expect(chatRequests[0]).toMatchObject({
       context: { book: "John", chapter: 1, verseRange: "5" },
       translation: "web",
@@ -772,5 +814,68 @@ describe("closing Ask after the opener hides on resize", () => {
     await click(button("Back to the verse", askPage()!));
     await flush();
     expect(document.activeElement).toBe(regular);
+  });
+});
+
+describe("compact layouts defer quotes until Ask opens", () => {
+  function stubViewport(state: { wide: boolean; short: boolean }) {
+    const listeners = new Map<string, Set<() => void>>();
+    const matchesFor = (query: string) => {
+      if (query.includes("min-width")) return state.wide;
+      if (query.includes("max-height")) return state.short;
+      return false;
+    };
+    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+      media: query,
+      get matches() { return matchesFor(query); },
+      addEventListener: (_event: string, listener: () => void) => {
+        const set = listeners.get(query) ?? new Set();
+        set.add(listener);
+        listeners.set(query, set);
+      },
+      removeEventListener: (_event: string, listener: () => void) => {
+        listeners.get(query)?.delete(listener);
+      },
+    })));
+    return (next: Partial<typeof state>) => {
+      Object.assign(state, next);
+      act(() => {
+        for (const set of listeners.values()) for (const listener of set) listener();
+      });
+    };
+  }
+
+  it("sends zero quote requests across verse turns while Ask is closed on a phone, and quotes once Ask opens", async () => {
+    stubViewport({ wide: false, short: false });
+    await openVerse("john", "1", "5");
+    expect(quoteRequests).toHaveLength(0);
+    await openVerse("john", "1", "6");
+    expect(quoteRequests).toHaveLength(0);
+
+    await click(button("Ask a question…", wordsPage()));
+    expect(askPage()).not.toBeNull();
+    expect(quoteRequests).toHaveLength(1);
+    expect(quoteRequests[0]).toMatchObject({ context: { book: "John", chapter: 1, verseRange: "6" } });
+
+    // Closing and reopening Ask on the same verse reuses the existing quote without another request.
+    pressEscape();
+    await flush();
+    await click(button("Ask a question…", wordsPage()));
+    expect(quoteRequests).toHaveLength(1);
+
+    await click(button("What does John 1:6 mean?", askPage()!));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(chatRequests).toHaveLength(1);
+    expect(chatRequests[0]).toMatchObject({ quoteId: "quote-1" });
+  });
+
+  it("defers quotes on a short desktop window until Ask opens or the window grows taller", async () => {
+    const resize = stubViewport({ wide: true, short: true });
+    await openVerse("john", "1", "5");
+    expect(quoteRequests).toHaveLength(0);
+
+    resize({ short: false });
+    await flush();
+    expect(quoteRequests).toHaveLength(1);
   });
 });

@@ -1,0 +1,128 @@
+{
+  "comparison": "V3 after deferring panels vs V3 after streamlining the menu",
+  "scope": "Outer totals include scripts, tests and Next configuration. App totals exclude tests and generated bindings. Logic counts emitted JS tokens, with repeated windows of 60 or more.",
+  "before": {
+    "files": 470,
+    "bytes": 3600871,
+    "lines": 65802,
+    "logic": {
+      "files": 261,
+      "tokens": 258544,
+      "repeated": 777,
+      "window": 60,
+      "largest": [
+        [
+          "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+          103
+        ],
+        [
+          "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+          78
+        ],
+        [
+          "src/components/spread/unpainted-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+          71
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/quotes.ts",
+          69
+        ],
+        [
+          "convex/analysis.ts \u2192 convex/schema.ts",
+          68
+        ],
+        [
+          "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+          68
+        ],
+        [
+          "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+          67
+        ],
+        [
+          "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+          66
+        ],
+        [
+          "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+          64
+        ],
+        [
+          "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+          62
+        ],
+        [
+          "convex/verseImages.ts \u2192 convex/verseImages.ts",
+          61
+        ]
+      ]
+    },
+    "app": {
+      "files": 262,
+      "bytes": 1649042,
+      "lines": 29223
+    }
+  },
+  "after": {
+    "files": 470,
+    "bytes": 3599818,
+    "lines": 65785,
+    "logic": {
+      "files": 261,
+      "tokens": 258217,
+      "repeated": 777,
+      "window": 60,
+      "largest": [
+        [
+          "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+          103
+        ],
+        [
+          "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+          78
+        ],
+        [
+          "src/components/spread/unpainted-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+          71
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/quotes.ts",
+          69
+        ],
+        [
+          "convex/analysis.ts \u2192 convex/schema.ts",
+          68
+        ],
+        [
+          "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+          68
+        ],
+        [
+          "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+          67
+        ],
+        [
+          "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+          66
+        ],
+        [
+          "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+          64
+        ],
+        [
+          "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+          62
+        ],
+        [
+          "convex/verseImages.ts \u2192 convex/verseImages.ts",
+          61
+        ]
+      ]
+    },
+    "app": {
+      "files": 262,
+      "bytes": 1646555,
+      "lines": 29186
+    }
+  }
+}

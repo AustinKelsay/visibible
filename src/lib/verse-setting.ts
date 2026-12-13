@@ -1,34 +1,15 @@
 import placesData from "@/data/bible-places.json";
 
 /** A modern location proposed for an ancient place, with how widely sources favour it (OpenBible.info's score). */
-export interface PlaceSite {
-  lon: number;
-  lat: number;
-  score: number;
-  name: string;
-}
+export interface PlaceSite { lon: number; lat: number; score: number; name: string; }
 
-/** A real-world place a verse happens at, with its proposed sites, the most favoured first. */
 export interface SettingPlace {
-  id: string;
-  /** The name as the map labels it ("Red Sea"). */
-  name: string;
-  /** The name in a sentence ("the Red Sea"). */
-  proseName: string;
-  /** A land or country such as Egypt, shown as a wide label rather than a point. */
+  id: string; name: string; proseName: string;
   region: boolean;
-  /** More than one site is proposed, so the map shows rings rather than a pin. */
-  debated: boolean;
-  sites: PlaceSite[];
+  debated: boolean; sites: PlaceSite[];
 }
 
-/** Where a verse happens, as the map shows it. */
-export interface VerseSetting {
-  places: SettingPlace[];
-  /** The earlier verse of the chapter that named these places, or null when the verse names them itself. */
-  fromVerse: number | null;
-}
-
+export interface VerseSetting { places: SettingPlace[]; fromVerse: number | null; }
 interface PlacesFile {
   places: Record<string, { name: string; the?: boolean; region: boolean; sites: [number, number, number, string][] }>;
   verses: Record<string, Record<string, string[]>>;
@@ -48,12 +29,10 @@ function namedIn(chapter: Record<string, string[]>, verse: number): SettingPlace
   return (chapter[String(verse)] ?? []).map(place).filter((found): found is SettingPlace => found !== null);
 }
 
-/**
- * The setting of a Bible verse (`bookId` is the book's USX code, "EXO"): the places it names; otherwise those of the
- * nearest earlier verse of its chapter that names a place; otherwise none. A carried region can be loose (Exodus 14:20
- * names Egypt for the Egyptians' camp, so 14:21 is set in Egypt), but skipping regions is worse: Genesis 12:12 would be
- * set at Bethel instead of in Egypt, where Abram had just gone.
- */
+// The setting of a Bible verse (`bookId` is the book's USX code, "EXO"): the places it names; otherwise those of the nearest
+// earlier verse of its chapter that names a place; otherwise none. A carried region can be loose (Exodus 14:20 names Egypt for
+// the Egyptians' camp, so 14:21 is set in Egypt), but skipping regions is worse: Genesis 12:12 would be set at Bethel instead
+// of in Egypt, where Abram had just gone.
 export function verseSetting(bookId: string, chapter: number, verse: number): VerseSetting | null {
   const named = data.verses[`${bookId} ${chapter}`];
   if (!named) return null;
@@ -62,4 +41,15 @@ export function verseSetting(bookId: string, chapter: number, verse: number): Ve
     if (places.length > 0) return { places, fromVerse: from === verse ? null : from };
   }
   return null;
+}
+
+/** Send only the locations actually named in a chapter, not the entire atlas. */
+export function chapterPlaces(bookId: string, chapter: number) {
+  const named = data.verses[`${bookId} ${chapter}`] ?? {};
+  const result: Record<number, SettingPlace[]> = {};
+  for (const key of Object.keys(named)) {
+    const places = namedIn(named, Number(key));
+    if (places.length) result[Number(key)] = places;
+  }
+  return result;
 }

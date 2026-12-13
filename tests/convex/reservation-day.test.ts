@@ -22,6 +22,22 @@ async function setup() {
 }
 
 describe("capped charges and the daily limit", () => {
+  it.each([{ amount: -1 }, { costUsd: -1 }, { costUsd: Infinity }])("rejects an invalid hold %j without changing the wallet", async (invalid) => {
+    const { t, session } = await setup();
+    await expect(t.mutation(internal.sessions.reserveCreditsInternal, { ...reserve("invalid", 1), ...invalid })).rejects.toThrow();
+    expect((await session())?.credits).toBe(100);
+  });
+
+  it.each([{ actualAmount: -1 }, { actualCostUsd: -1 }, { actualMicroCredits: NaN }])("keeps the hold intact after an invalid charge %j", async (invalid) => {
+    const { t, session } = await setup();
+    const hold = reserve("invalid", 1);
+    await t.mutation(internal.sessions.reserveCreditsInternal, hold);
+    await expect(t.mutation(internal.sessions.deductCreditsInternal, { ...hold, ...invalid })).rejects.toThrow();
+    expect(await session()).toMatchObject({ credits: 90, dailySpendUsd: 1 });
+    await t.mutation(internal.sessions.deductCreditsInternal, { ...hold, actualAmount: 0, actualCostUsd: 0 });
+    expect(await session()).toMatchObject({ credits: 100, dailySpendUsd: 0 });
+  });
+
   it("counts the work's full cost toward the daily limit when the charge was capped at the hold", async () => {
     const { t, session } = await setup();
     const held = { sid, generationId: "capped", amount: 4, costUsd: 0.04, modelId: "test" };

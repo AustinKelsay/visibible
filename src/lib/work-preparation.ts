@@ -1,9 +1,5 @@
 import { z } from "zod";
-import classical from "../../styles/classical.json";
-import watercolor from "../../styles/watercolor.json";
-import fresco from "../../styles/fresco.json";
-import storybook from "../../styles/storybook.json";
-import icon from "../../styles/icon.json";
+import { STYLE_FILES } from "./art-styles";
 
 const id = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 // Preserve accepted text verbatim. Invalid controls/blank values fail rather than being trimmed.
@@ -13,14 +9,12 @@ export const BRIEF_PROMPT_MAX_CHARS = 1200;
 export const STYLE_PARTS = ["rendering", "palette", "lighting", "materials", "composition", "negatives"] as const;
 export const COMMON_CONTENT_FLOOR = Object.freeze({
   prohibited: Object.freeze(["Sexually explicit content", "Lingering gore"]),
-  /** Shown seriously in every work; a work's depiction profile may name more (the Bible adds crucifixion). */
   seriousSubjects: Object.freeze(["battles", "blood", "death"]),
   permitted: Object.freeze(["Non-sexual nudity"]),
 });
 
 const styleSchema = z.object({
-  id, label: text, description: text,
-  rendering: text, palette: text, lighting: text, materials: text, composition: text, negatives: text,
+  id, label: text, description: text, rendering: text, palette: text, lighting: text, materials: text, composition: text, negatives: text,
 }).strict();
 export type ArtStyle = Readonly<z.infer<typeof styleSchema>>;
 
@@ -41,14 +35,11 @@ export function createStyleLibrary(input: unknown) {
   });
 }
 export type StyleLibrary = ReturnType<typeof createStyleLibrary>;
-export const SHARED_STYLES = createStyleLibrary([classical, watercolor, fresco, storybook, icon]);
-
+export const SHARED_STYLES = createStyleLibrary(STYLE_FILES);
 const ruleSchema = z.object({ text, styleIds: z.array(id).min(1).optional() }).strict();
 const eraSchema = z.object({ id, label: text, people: text, dress: text, buildingsAndObjects: text, technology: text }).strict();
 const briefSchema = z.object({
-  schemaVersion: z.literal(1), workId: id, tone: text,
-  depictionRules: z.array(ruleSchema),
-  eras: z.array(eraSchema).min(1),
+  schemaVersion: z.literal(1), workId: id, tone: text, depictionRules: z.array(ruleSchema), eras: z.array(eraSchema).min(1),
   styleIds: z.array(id).min(1),
 }).strict();
 export type WorkBrief = z.infer<typeof briefSchema>;
@@ -63,15 +54,11 @@ function promptForm(brief: WorkBrief, era: Era) {
   return [
     `Tone: ${brief.tone}`,
     ...brief.depictionRules.map((rule) => `Depiction${rule.styleIds ? ` [styles: ${rule.styleIds.join(", ")}]` : ""}: ${rule.text}`),
-    `Era: ${era.label}`,
-    `People: ${era.people}`,
-    `Dress: ${era.dress}`,
-    `Buildings and objects: ${era.buildingsAndObjects}`,
+    `Era: ${era.label}`, `People: ${era.people}`, `Dress: ${era.dress}`, `Buildings and objects: ${era.buildingsAndObjects}`,
     `Technology: ${era.technology}`,
   ].join("\n");
 }
 
-/** Structural validation is not owner approval. A merged brief PR supplies that approval. */
 export function validateWorkBrief(input: unknown, library: StyleLibrary = SHARED_STYLES): WorkBrief {
   const brief = briefSchema.parse(input);
   requireUnique(brief.styleIds, "offered style");
@@ -103,30 +90,22 @@ export function formatBriefPrompt(input: unknown, eraId: string, library: StyleL
 }
 
 export type ScopeTerm = { kind: "work" | "person" | "place" | "era"; name: string };
-function searchable(value: string) {
-  return value.normalize("NFKC").toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
+function searchable(value: string) { return value.normalize("NFKC").toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
 function mentions(value: string, name: string) {
   const term = searchable(name);
   return term.length > 0 && ` ${searchable(value)} `.includes(` ${term} `);
 }
 
-/** Deterministic lexical flags, using work/era/entity names supplied by preparation. */
 export function inspectStyleScope(input: unknown, terms: readonly ScopeTerm[]) {
   const style = styleSchema.parse(input);
-  return STYLE_PARTS.flatMap((field) => terms.filter((term) => mentions(style[field], term.name))
-    .map((term) => ({ field, ...term })));
+  return STYLE_PARTS.flatMap((field) => terms.filter((term) => mentions(style[field], term.name)).map((term) => ({ field, ...term })));
 }
 
 export type BriefEntry = { id: string; kind: "character" | "location" | "object"; names: readonly string[] };
 export type CanonHint = { entryId: string; kind: BriefEntry["kind"]; sourcePath: string; text: string; styleIds?: string[] };
 
-/**
- * Propose a cleaned draft and retain exact entry-specific rules as canon hints.
- * Named details inside required tone/era fields need rewriting: never drop them silently.
- * This conservative pass is review assistance; an owner may retain an intentional
- * work-wide depiction policy in the brief PR. It is not semantic proof or approval.
- */
+// Propose a cleaned draft and retain exact entry-specific rules as canon hints. Named details inside required tone/era fields
+// need rewriting: never drop them silently.
 export function reviewDraftBrief(input: unknown, entries: readonly BriefEntry[], sectionReferences: readonly string[] = [], library: StyleLibrary = SHARED_STYLES) {
   const draft = validateWorkBrief(input, library);
   const canonHints: CanonHint[] = [];

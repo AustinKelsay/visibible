@@ -5,7 +5,7 @@ import {
   buildGeminiBatchLine, downloadGeminiFile, GEMINI_FILES_UPLOAD_URL, geminiBatchJobBoundUsd, geminiBatchUrl,
   geminiFileDownloadUrl, geminiResourceUrl, parseGeminiBatchOutputLine, pollGeminiBatch, streamGeminiFileLines, submitGeminiBatch, uploadGeminiFile,
 } from "../image-evals/gemini-batch";
-import { createLedger, GEMINI_BATCH_DISCOUNT, geminiUsageUsd, modelPricing, requestCeilingUsd, scrubForLog } from "../image-evals/suite-run";
+import { createLedger, GEMINI_BATCH_DISCOUNT, geminiUsageUsd, modelPricing, requestCeilingUsd, scrubForLog } from "@/lib/image-evals/suite-run";
 
 const URL = "https://openrouter.ai/api/v1/chat/completions";
 const reply = (cost: number | null, status = 200) => async () => new Response(JSON.stringify({ choices: [], ...(cost === null ? {} : { usage: { cost } }) }), { status });
@@ -259,4 +259,12 @@ describe("Gemini batch eval client", () => {
     expect(bound).toBeGreaterThan(0.025);
     expect(bound).toBeLessThan(0.04);
   });
+});
+
+it("prices direct Gemini image tests without a router account or catalog", async () => {
+  const { googleImagePricing } = await import("@/lib/image-evals/suite-run");
+  expect(googleImagePricing("google/gemini-nano-banana-2.1")).toMatchObject({
+    prompt: 1.5e-6, completion: 7.5e-6, imageOutput: 30e-6,
+  });
+  expect(googleImagePricing("unpriced")).toBeUndefined();
 });

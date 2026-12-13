@@ -5,9 +5,13 @@
 - `src/components` holds reusable UI, `public` holds static assets, and root config lives in `next.config.ts`, `tsconfig.json`, and `eslint.config.mjs`.
 - `src/app/globals.css` is the global Tailwind entry.
 
+## Browser tests
+
+Use only Ardia on macOS, with a fresh temporary profile. Set ARDIA_DATA_DIR and ARDIA_BACKGROUND=1 and seed onboarding.json only in that new directory before launch. The capture commands share the launcher in `scripts/capture/browser.ts`.
+
 ## Commands
 - `npm run dev`
-- `npm run convex:dev`
+- `npm run local:backend`
 - `npm run build`
 - `npm run lint`
 - `npm run typecheck`
@@ -23,10 +27,10 @@ Prefer `npm run lint`, `npm run typecheck`, and `npm test` for routine verificat
 ## PR Rules
 - Keep commits short and imperative.
 - Unless instructed otherwise, attempt to run the CodeRabbit CLI on unstaged changes before committing and pushing.
-- PRs should include test notes and screenshots or GIFs for visible UI changes. Reader screenshots come from `npm run capture:reader` ([guide](llm/workflow/READER_CAPTURE.md)).
+- PRs should include test notes and screenshots or GIFs for visible UI changes. Reader screenshots come from `npm run capture:reader` ([guide](README.md)).
 
 ## Secrets
-- Copy `.env.example` to `.env.local` and set `OPENROUTER_API_KEY`.
+- Keep local secrets in ignored files. Use the local setup in README.md. Use the verified Google AI Ultra project for live image tests.
 - Never commit real API keys.
 - Installs never run lifecycle scripts (`.npmrc`). Do not add scripts npm runs on install (`preinstall`, `postinstall`, `prepare`, `dependencies` and their variants); CI refuses them.
 

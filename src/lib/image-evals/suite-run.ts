@@ -1,8 +1,5 @@
-/**
- * Spend control for paid evaluation runs: each call reserves its most possible cost at catalog prices before it is
- * sent and settles from the provider's reported usage, so a run can never pass its owner-funded cap. Used by
- * `npm run evals:lean` and the sheet scorer.
- */
+// Spend control for paid evaluation runs: each call reserves its most possible cost at catalog prices before it is sent and
+// settles from the provider's reported usage, so a run can never pass its owner-funded cap.
 import { extractOpenRouterUsageUsd } from "../image-response";
 import { imageCapabilities, type ImageResolution } from "../image-catalog";
 
@@ -10,8 +7,7 @@ export type CallKind = "text" | "image" | "check";
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 export type LedgerCall = { phase: string; kind: CallKind; status: string; measuredUsd: number | null };
 export type LedgerState = {
-  capUsd: number; calls: LedgerCall[]; measuredUsd: number; uncertainUsd: number;
-  counts: Record<CallKind, number>; blocked: string | null;
+  capUsd: number; calls: LedgerCall[]; measuredUsd: number; uncertainUsd: number; counts: Record<CallKind, number>; blocked: string | null;
 };
 
 /** Replace inline images and long opaque fields with their hashes, and the key with a marker, before anything is logged. */
@@ -30,7 +26,6 @@ export function scrubForLog(value: unknown, secret: string, hash: (text: string)
 
 /** A model's catalog prices (USD per token) and its largest output, from OpenRouter's model list. */
 export type ModelPricing = { prompt: number; completion: number; imageOutput: number | null; maxCompletionTokens: number | null; overrides: Array<{ minPromptTokens: number; prompt: number; completion: number }> };
-
 /** A catalog price as a finite, nonnegative number, or null unless it is a number or a numeric string ("0.0000001"). */
 const price = (value: unknown): number | null => {
   const n = typeof value === "number" ? value
@@ -38,7 +33,8 @@ const price = (value: unknown): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-/** One model's pricing from an OpenRouter `/models` entry; undefined unless its prompt and completion rates (and any override's) are valid. */
+// One model's pricing from an OpenRouter `/models` entry; undefined unless its prompt and completion rates (and any
+// override's) are valid.
 export function modelPricing(entry: { pricing?: Record<string, unknown>; top_provider?: { max_completion_tokens?: number | null } } | undefined): ModelPricing | undefined {
   if (!entry?.pricing) return undefined;
   const [prompt, completion] = [price(entry.pricing.prompt), price(entry.pricing.completion)];
@@ -53,7 +49,6 @@ export function modelPricing(entry: { pricing?: Record<string, unknown>; top_pro
   return { prompt, completion, imageOutput: price(entry.pricing.image_output), maxCompletionTokens: typeof max === "number" && Number.isFinite(max) && max > 0 ? max : null, overrides };
 }
 
-/** Tokens an attached image may count for, above any provider's default media resolution. */
 const IMAGE_INPUT_TOKEN_BOUND = 5000;
 
 /** Gemini Batch API charges 50% of standard Developer API token rates across input and output (including image output). */
@@ -81,12 +76,9 @@ export function geminiUsageUsd(payload: Record<string, unknown>, pricing: ModelP
   return Number.isFinite(usd) && usd >= 0 ? Math.round(usd * 1e9) / 1e9 : null;
 }
 
-/**
- * The most one request can cost at catalog prices, or null when it cannot be bounded: every character of its text as a
- * token, every attached image at a generous token count, its `max_tokens` (or the model's largest output) as text
- * output, and for an image call the output image tokens at the requested resolution at the model's image price. The
- * ledger reserves this before the call, so the cap holds even when every call in flight costs its most.
- */
+// The most one request can cost at catalog prices, or null when it cannot be bounded: every character of its text as a token,
+// every attached image at a generous token count, its `max_tokens` (or the model's largest output) as text output, and for an
+// image call the output image tokens at the requested resolution at the model's image price.
 export function requestCeilingUsd(
   kind: CallKind,
   request: { model?: unknown; messages?: unknown; contents?: unknown; max_tokens?: unknown; image_config?: { image_size?: unknown }; generationConfig?: { imageConfig?: { imageSize?: unknown } } },
@@ -120,22 +112,16 @@ export function requestCeilingUsd(
   return Number.isFinite(ceiling) && ceiling >= 0 ? ceiling : null;
 }
 
-/**
- * One ledger for every paid call: each call reserves its estimate before it is sent and settles from the provider's
- * reported usage. A call that would pass the cap or a kind's limit is refused, and missing usage, a provider error or
- * an exception blocks every later call, so spend can never silently exceed the owner's grant.
- */
+// One ledger for every paid call: each call reserves its estimate before it is sent and settles from the provider's reported
+// usage. A call that would pass the cap or a kind's limit is refused, and missing usage, a provider error or an exception
+// blocks every later call, so spend can never silently exceed the owner's grant.
 export function createLedger(options: {
   capUsd: number; reserves: Record<CallKind, number>; limits: Record<CallKind, number>; fetch: FetchLike;
   /** The most this request can cost (see requestCeilingUsd), reserved instead of the kind's fixed estimate; null refuses it. */
   ceiling?: (kind: CallKind, request: Record<string, unknown>) => number | null;
-  /** How to read measured USD cost from a provider response payload; defaults to OpenRouter's `usage.cost`. */
   extractCost?: (payload: Record<string, unknown>) => number | null;
   /** Called after every change, so the state on disk is never behind the calls made. */
-  save: (state: LedgerState) => void;
-  /** One provider exchange, already scrubbed. */
-  log: (entry: Record<string, unknown>) => void;
-  scrub: (value: unknown) => unknown;
+  save: (state: LedgerState) => void; log: (entry: Record<string, unknown>) => void; scrub: (value: unknown) => unknown;
   url?: string;
 }) {
   const url = options.url ?? "https://openrouter.ai/api/v1/chat/completions";
@@ -186,4 +172,11 @@ export function createLedger(options: {
     }
   };
   return { state, fetchFor };
+}
+
+// Google Developer API standard rates, 2026-12-11. Batch applies its discount separately.
+// https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-2.1
+export function googleImagePricing(model: string): ModelPricing | undefined {
+  if (model !== "google/gemini-nano-banana-2.1") return undefined;
+  return { prompt: 1.5e-6, completion: 7.5e-6, imageOutput: 30e-6, maxCompletionTokens: 65536, overrides: [] };
 }

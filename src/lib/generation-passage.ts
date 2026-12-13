@@ -3,10 +3,7 @@ import { getVerseByReference, type Translation, type VerseData } from "./bible-a
 import { getChapter, getVerse } from "./scripture";
 import { formatReference, getNextVerse, getPreviousVerse, type VerseLocation } from "./navigation";
 
-/**
- * A reference in the app's own form, such as "Romans 16:26": a full book name, a chapter and one verse. Returns null
- * for any other form; a known book with a chapter or verse the app does not count is `{ location: null }`.
- */
+/** A reference in the app's own form, such as "Romans 16:26": a full book name, a chapter and one verse. */
 function parseOwnReference(reference: string): { location: VerseLocation | null } | null {
   const match = /^(.+) (\d{1,3}):(\d{1,3})$/.exec(reference.trim().replace(/\s+/g, " "));
   if (!match) return null;
@@ -28,11 +25,8 @@ async function identifyByProvider(reference: string, translation: Translation): 
   return { book, chapter: identified.chapter, verse: identified.verse };
 }
 
-/**
- * The verse an image or video request names, with its neighbours. The app's own reference form is read against the
- * app's verse list, so it needs no lookup and covers verses the provider numbers differently. The selected
- * translation's chapter is the text authority either way.
- */
+// The verse an image or video request names, with its neighbours. The app's own reference form is read against the app's verse
+// list, so it needs no lookup and covers verses the provider numbers differently.
 export async function resolveGenerationPassage(reference: string, translation: Translation) {
   const own = parseOwnReference(reference);
   const location = own ? own.location : await identifyByProvider(reference, translation);
@@ -41,7 +35,6 @@ export async function resolveGenerationPassage(reference: string, translation: T
   const chapter = await getChapter(book.slug, location.chapter, translation);
   const current = chapter?.verses.find((verse) => verse.verse === location.verse);
   if (!current) return null;
-
   const neighbor = async (target: VerseLocation | null) => {
     if (!target) return null;
     const verse = target.book.id === book.id && target.chapter === location.chapter
@@ -49,15 +42,8 @@ export async function resolveGenerationPassage(reference: string, translation: T
       : await getVerse(target.book.slug, target.chapter, target.verse, translation);
     return verse ? { number: verse.verse, text: promptText(verse), reference: formatReference(target) } : null;
   };
-  const [prevVerse, nextVerse] = await Promise.all([
-    neighbor(getPreviousVerse(location)), neighbor(getNextVerse(location)),
-  ]);
-  return {
-    reference: formatReference(location),
-    verseText: promptText(current),
-    prevVerse,
-    nextVerse,
-  };
+  const [prevVerse, nextVerse] = await Promise.all([neighbor(getPreviousVerse(location)), neighbor(getNextVerse(location))]);
+  return { reference: formatReference(location), verseText: promptText(current), prevVerse, nextVerse };
 }
 
 function promptText(verse: VerseData) {

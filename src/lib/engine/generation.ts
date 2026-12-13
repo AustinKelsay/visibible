@@ -1,16 +1,15 @@
-/**
- * Image generation through the request path (ADR 0012). One admitted request: deployed inputs checked against the
- * registered analysis → the moment and its in-section neighbours from the imported reference text → the section's
- * cast with its canon stages → current reference blobs, sent inline as JPEGs → one prompt built from the text itself,
- * rejected before any paid call when over budget → a prompt-aware quote, whose estimate and maximum the guest has
- * accepted (#60) → the request record with its engine commitments and the exact packet snapshot → a hold of exactly
- * the accepted maximum → one provider call → settlement from actual usage, never above that maximum, or the accepted
- * estimate when usage is missing → the saved image with WEB text and full provenance. No model is called before the image:
- * there is no look, plan, review or finished-image check. A scene that cannot be packed is declined before any request
- * record exists, and a replay never pays twice.
- */
+// Image generation through the request path (ADR 0012). One admitted request: deployed inputs checked against the registered
+// analysis → the moment and its in-section neighbours from the imported reference text → the section's cast with its canon
+// stages → current reference blobs, sent inline as JPEGs → one prompt built from the text itself, rejected before any paid
+// call when over budget → a prompt-aware quote, whose estimate and maximum the guest has accepted (#60) → the request record
+// with its engine commitments and the exact packet snapshot → a hold of exactly the accepted maximum → one provider call →
+// settlement from actual usage, never above that maximum, or the accepted estimate when usage is missing → the saved image
+// with WEB text and full provenance. A scene that cannot be packed is declined before any request record exists, and a replay
+// never pays twice.
+import type { FunctionArgs } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { fetchImageModels, CREDIT_USD, DEFAULT_IMAGE_MODEL, canAffordImageGeneration, getProviderName } from "../image-models";
+import { buildGeminiImageRequest, directGeminiImageModels, parseGeminiImageResponse } from "../gemini-provider";
 import { imageCapabilities, IMAGE_BILLING_VERSION } from "../image-catalog";
 import { extractNoImageText, extractOpenRouterUsageUsd, findResponseImageUrl, reportsZeroUsageUsd, summarizeNoImageResponse } from "../image-response";
 import { logApiFailure, logApiTimeout, logInfo, logSettlementEvent, logWarn, redactSid } from "../observability";
@@ -28,21 +27,11 @@ import { ART_STYLE_UNAVAILABLE, DAILY_LIMIT_EXCEEDED, IMAGES_UNAVAILABLE } from 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 type Runtime = GenericGenerationInput["runtime"];
 type Blob = { bytes: Uint8Array; mimeType: string };
-
 export type GenericEngineDeps = {
-  loadInputs?: (workId: string) => Promise<WorkInputs>;
-  fetch?: FetchLike;
-  /** Read a stored reference blob; by default through a short-lived Convex storage URL. */
+  loadInputs?: (workId: string) => Promise<WorkInputs>; fetch?: FetchLike;
   loadReferenceBytes?: (runtime: Runtime, storageId: string) => Promise<Blob>;
-  /** Convert a stored blob to the JPEG that is sent inline; sharp by default. */
-  toJpeg?: (blob: Blob) => Promise<Blob>;
-  /** The saved picture's small copy as a data URL, from the picture's data URL; sharp by default (#444). */
-  makeThumbnail?: (imageUrl: string) => Promise<string>;
-  modelId?: string;
-  imageTimeoutMs?: () => number;
-  now?: () => number;
-  /** Waits before a refused provider call is sent again; a timer by default. */
-  sleep?: (ms: number) => Promise<void>;
+  toJpeg?: (blob: Blob) => Promise<Blob>; makeThumbnail?: (imageUrl: string) => Promise<string>; modelId?: string;
+  imageTimeoutMs?: () => number; now?: () => number; sleep?: (ms: number) => Promise<void>;
 };
 
 const DEFAULT_COST_MARKUP_MULTIPLIER = 1.25;
@@ -58,18 +47,13 @@ const PROVIDER_RETRIES = 2;
 const PROVIDER_RETRY_DELAYS_MS = [2000, 4000];
 const PROVIDER_RETRY_AFTER_CAP_MS = 10_000;
 
-/**
- * Provider answers that say nothing is wrong with this request, only that images cannot be made now: the key is
- * refused or out of credit (401, 402), the call timed out or was rate limited (408, 429), or the provider is down.
- */
+// Provider answers that say nothing is wrong with this request, only that images cannot be made now: the key is refused or out
+// of credit (401, 402), the call timed out or was rate limited (408, 429), or the provider is down.
 const PROVIDER_UNAVAILABLE_STATUSES = new Set([401, 402, 408, 429]);
-/** The most of the provider's reason kept in a log line. */
 const PROVIDER_REASON_LIMIT = 300;
-/**
- * What a provider's reason may echo that must not reach a log: known key shapes (OpenRouter `sk-`, Google `AIza` and
- * `AQ.`), a bearer credential in any case, and any unbroken run of 32 or more letters, digits or underscores, the shape
- * of other providers' keys. Model names and request ids are broken by hyphens and stay readable.
- */
+// What a provider's reason may echo that must not reach a log: known key shapes (OpenRouter `sk-`, Google `AIza` and `AQ.`), a
+// bearer credential in any case, and any unbroken run of 32 or more letters, digits or underscores, the shape of other
+// providers' keys.
 const CREDENTIAL_PATTERN = /\b(sk-[\w-]{8,}|AIza[\w-]{30,}|AQ\.[\w.-]{20,}|bearer\s+\S+|\w{32,})/gi;
 
 /** A `Retry-After` header as a wait in ms: delay seconds or an HTTP date (RFC 9110), or null when absent or unreadable. */
@@ -81,35 +65,26 @@ function retryAfterMs(header: string | null, now = Date.now()): number | null {
   return Number.isFinite(date) ? Math.max(0, date - now) : null;
 }
 
-/** A provider answer other than success: the reason it gave and which limit refused it (OpenRouter's `error.metadata.limit_source`). */
+// A provider answer other than success: the reason it gave and which limit refused it (OpenRouter's
+// `error.metadata.limit_source`).
 class ProviderError extends Error {
   constructor(
-    readonly status: number,
-    reason: string,
-    readonly limitSource: string | null = null,
-    readonly providerCode: unknown = null,
+    readonly status: number, reason: string, readonly limitSource: string | null = null, readonly providerCode: unknown = null,
     readonly retryAfterMs: number | null = null,
   ) {
     super(`OpenRouter API error ${status}: ${reason}`);
     this.name = "ProviderError";
   }
-
-  /** True when the provider could take no request now, whatever was asked. */
   get providerUnavailable(): boolean {
     return PROVIDER_UNAVAILABLE_STATUSES.has(this.status) || this.status >= 500;
   }
-
-  /** Rate limits and a full in-flight budget clear on their own, so the call is sent again; a used-up key cap or balance does not (#530). */
+  // Rate limits and a full in-flight budget clear on their own, so the call is sent again; a used-up key cap or balance does
+  // not (#530).
   get temporary(): boolean {
     return this.status === 429 || (this.status === 402 && this.limitSource === "openrouter_in_flight_budget");
   }
 }
 
-/**
- * Reads a provider's error answer. Its reason comes from the body (`{ error: { message, metadata } }`), or a placeholder
- * when it gave none. When OpenRouter passes on a model provider's failure its message is generic ("Provider returned
- * error") and the provider's own answer is in `metadata.raw`, so that follows. Anything shaped like a credential is masked.
- */
 async function readProviderError(response: Response): Promise<ProviderError> {
   const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
   const error = body?.error;
@@ -187,7 +162,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
     return cache;
   };
   const momentLists = new Map<string, Promise<MomentRange[]>>();
-
   const listMomentsFor = (convex: ConvexClient, workId: string, generation: number) => (): Promise<MomentRange[]> => {
     const key = `${workId}#${generation}`;
     let list = momentLists.get(key);
@@ -199,7 +173,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
     }
     return list;
   };
-
   return {
     id: `generic:${modelId}`,
     async execute(input): Promise<GenericGenerationOutcome> {
@@ -213,8 +186,11 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       let generationId: string | undefined;
       let reservationMade = false;
       let started = 0;
-      const update = (status: "generating" | "succeeded" | "failed", updates: Record<string, unknown> = {}) =>
-        convex.mutation(api.verseImages.updateGenerationRequest, { requestId: input.requestId, status, serverSecret, ...updates } as never);
+      type Progress = Omit<FunctionArgs<typeof api.verseImages.updateGenerationRequest>, "requestId" | "generationId" | "serverSecret" | "status">;
+      const update = (status: "succeeded" | "failed", updates: Progress) =>
+        convex.mutation(api.verseImages.updateGenerationRequest, { requestId: input.requestId, generationId, status, serverSecret, ...updates });
+      const markFailed = (error: string) =>
+        update("failed", { error, ...(started ? { durationMs: now() - started } : {}) }).catch(() => null);
       const release = async (stage: string) => {
         if (!reservationMade || !generationId) return;
         await convex.action(api.sessions.releaseReservation, { sid, generationId, serverSecret }).catch((error) => {
@@ -235,12 +211,38 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         logWarn("generic.inputs_mismatch", { requestId: input.requestId, workId, deployedWork: inputs.workVersion, registeredWork: input.readiness.workVersion, deployedBrief: inputs.briefVersion, registeredBrief: input.readiness.briefVersion });
         return preparing("The deployed work or brief differs from the registered analysis.");
       }
+      const localSyntheticMoments = process.env.LOCAL_SYNTHETIC_MOMENTS === "true" && workId === "bible-web";
+      const syntheticBibleRecord = (kind: "moment" | "section" | "entry", recordId: string) => {
+        if (!localSyntheticMoments || kind === "entry") return null;
+        if (kind === "moment") {
+          const match = recordId.match(/^(.+-\d+)-\d+$/);
+          if (!match) return null;
+          return { recordId, version: "local", payload: { kind: "moment", firstUnit: recordId, lastUnit: recordId, sectionId: match[1] } };
+        }
+        const units = inputs.work.units.filter((u) => u.divisionId === recordId);
+        if (!units.length) return null;
+        const book = units[0].rootDivisionId;
+        const ntBooks = new Set(["matthew", "mark", "luke", "john", "acts", "romans", "1-corinthians", "2-corinthians", "galatians", "ephesians", "philippians", "colossians", "1-thessalonians", "2-thessalonians", "1-timothy", "2-timothy", "titus", "philemon", "hebrews", "james", "1-peter", "2-peter", "1-john", "2-john", "3-john", "jude", "revelation"]);
+        const era = book === "revelation"
+          ? "visionary-heaven-and-the-end-of-days"
+          : ntBooks.has(book)
+            ? "roman-era-judea-galilee-and-the-early-church"
+            : book === "genesis" || book === "job"
+              ? "primeval-and-patriarchal-ancient-near-east"
+              : ["exodus", "leviticus", "numbers", "deuteronomy", "joshua", "judges", "ruth"].includes(book)
+                ? "exodus-wilderness-and-conquest-of-canaan"
+                : "monarchy-of-israel-and-judah";
+        return { recordId, version: "local", payload: { kind: "section", firstUnit: units[0].id, lastUnit: units[units.length - 1].id, era, cast: [] } };
+      };
       const cache = cacheFor(runtime);
       let assembled;
       try {
         assembled = await assembleLean({
           inputs,
-          getRecord: (kind, recordId) => convex.query(api.analysis.getActiveRecord, { workId, kind, recordId, ...analysisAccess(workId) }) as never,
+          getRecord: async (kind, recordId) => {
+            const existing = await convex.query(api.analysis.getActiveRecord, { workId, kind, recordId, ...analysisAccess(workId) });
+            return (existing ?? syntheticBibleRecord(kind, recordId)) as never;
+          },
           listMoments: listMomentsFor(convex, workId, input.readiness.activeGeneration),
           getReference: (kind, recordId) => convex.query(api.analysis.getReference, { workId, kind, recordId, ...analysisAccess(workId) }) as Promise<ReferenceRecord | null>,
           loadReference: (storageId) => cache.get(storageId),
@@ -271,11 +273,13 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       const { momentId, sectionId, context, prompt, packet, sentReferences, styleEntry } = assembled;
       const { style } = styleEntry;
       const unit = inputs.work.getUnit(input.verseId);
-
+      const directGemini = !runtime.openRouterApiKey && Boolean(runtime.geminiApiKey);
       // 7. A quote for the actual prompt and the references that will be sent.
       let catalog;
       try {
-        catalog = await fetchImageModels(runtime.openRouterApiKey);
+        catalog = directGemini
+          ? { models: directGeminiImageModels() }
+          : await fetchImageModels(runtime.openRouterApiKey);
       } catch (error) {
         logApiFailure({ context: requestContext, stage: "generic_catalog", error, statusCode: 503, sid });
         return decline(503, "Model or settings unavailable", "The image model catalog could not be read. Please try again.", true);
@@ -293,7 +297,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         return decline(503, "Scene unavailable", "This scene cannot be rendered within the image price envelope.", false);
       }
       const requestId = input.requestId;
-
       // 8. Refuse before admission so a refused request id stays usable after a top-up or reset. An explicit image
       // may spend a short balance down; automatic and bulk generation must cover the whole estimate.
       const explicit = !input.automatic;
@@ -309,7 +312,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       if (!input.isOwner && input.session.dailySpendUsd + reservationCostUsd > input.session.dailySpendLimitUsd) {
         return respond(429, { error: DAILY_LIMIT_EXCEEDED, dailyLimit: input.session.dailySpendLimitUsd, dailySpent: input.session.dailySpendUsd, requestId, remaining: Math.max(0, input.session.dailySpendLimitUsd - input.session.dailySpendUsd) });
       }
-
       // 8b. The quote. Its terms are recomputed here from the request about to be made, so a quote issued for another
       // prompt, setting, price or balance is refused, with a fresh one, before any record, hold or model call.
       const quoteTerms = {
@@ -323,7 +325,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       let quoteId: string | undefined;
       try {
         if (input.quoteOnly) {
-          // The owner is not charged, so has nothing to accept.
           return respond(200, { quote: input.isOwner ? null : await convex.mutation(api.quotes.create, { ...quoteTerms, serverSecret }) });
         }
         if (!input.isOwner && input.automatic) {
@@ -345,17 +346,14 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         logApiFailure({ context: requestContext, stage: "generic_quote", error, statusCode: 503, sid });
         return decline(503, "Unable to safely start image generation", "Please try again.", true);
       }
-
       // 9. One request identity, bound to the generic engine and its commitments.
       const commitments = { workId, momentId, briefVersion: inputs.briefVersion, analysisGeneration: input.readiness.activeGeneration, promptVersion: LEAN_PROMPT_VERSION, billingVersion: IMAGE_BILLING_VERSION };
       try {
         const admission = await convex.mutation(api.verseImages.createGenerationRequest, {
           requestId, sid, verseId: unit.id, translationId: input.translationId, reference: input.reference, modelId,
-          aspectRatio: input.aspectRatio, resolution: input.resolution, promptVersion: LEAN_PROMPT_VERSION,
-          estimatedCreditsCost, estimatedCostUsd, serverSecret, inputFingerprint: input.inputFingerprint, generationId: crypto.randomUUID(),
-          executorVersion: "next-image-v1", billingPolicyVersion: BILLING_POLICY_VERSION,
-          ...(quoteId ? { quoteId } : {}), maximumCreditsCost: maximumCredits,
-          engine: "generic", artStyleId: style.id, engineCommitments: commitments,
+          aspectRatio: input.aspectRatio, resolution: input.resolution, promptVersion: LEAN_PROMPT_VERSION, estimatedCreditsCost, estimatedCostUsd, serverSecret, inputFingerprint: input.inputFingerprint, generationId: crypto.randomUUID(),
+          executorVersion: "next-image-v1", billingPolicyVersion: BILLING_POLICY_VERSION, ...(quoteId ? { quoteId } : {}), maximumCreditsCost: maximumCredits,
+          engine: "generic", artStyleId: style.id, engineCommitments: commitments, renderingPacket: packet,
         });
         if (admission.alreadyExists) return { kind: "existing", admission };
         if (!admission.generationId) throw new Error("Missing admitted billing identity");
@@ -364,31 +362,18 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         logApiFailure({ context: requestContext, stage: "image_admission", error, statusCode: 503, sid });
         return decline(503, "Unable to safely start image generation", "Please try again.", true);
       }
-
-      // 10. The exact snapshot, persisted before any paid attempt; a request without it never calls the provider.
-      try {
-        const snapshot = await update("generating", { renderingPacket: packet });
-        if (!snapshot.success) throw new Error(snapshot.error ?? "Snapshot refused");
-      } catch (error) {
-        logApiFailure({ context: requestContext, stage: "generic_snapshot", error, statusCode: 503, sid, generationId });
-        await update("failed", { error: "Rendering snapshot could not be persisted" }).catch(() => {});
-        return decline(503, "Unable to safely start image generation", "Please try again.", true);
-      }
-
       // 11. The guest's hold, exactly the accepted maximum, or the owner's audit entry.
-      let reservedCredits = 0;
-      let updatedCredits: number | undefined;
+      const hold = { sid, amount: maximumCredits, modelId, generationId, costUsd: reservationCostUsd, serverSecret };
       if (!input.isOwner) {
-        reservedCredits = maximumCredits;
         let reserve;
         try {
-          reserve = await convex.action(api.sessions.reserveCredits, { sid, amount: reservedCredits, modelId, generationId, costUsd: reservationCostUsd, serverSecret });
+          reserve = await convex.action(api.sessions.reserveCredits, hold);
         } catch (error) {
           // The hold may have committed before the error reached us: release by generation id, which is a no-op otherwise.
           logApiFailure({ context: requestContext, stage: "generic_reserve", error, statusCode: 503, sid, generationId });
           reservationMade = true;
           await release("generic_release_after_reserve_error");
-          await update("failed", { error: "Credit reservation failed" }).catch(() => {});
+          await markFailed("Credit reservation failed");
           return decline(503, "Unable to safely start image generation", "Please try again.", true);
         }
         if (!reserve.success) {
@@ -397,14 +382,13 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
           const withdrawn = await convex.mutation(api.verseImages.withdrawRefusedRequest, { requestId, generationId, serverSecret })
             .then((result) => result.withdrawn, () => false);
           if ("dailyLimit" in reserve) {
-            if (!withdrawn) await update("failed", { error: DAILY_LIMIT_EXCEEDED, generationId }).catch(() => {});
+            if (!withdrawn) await markFailed(DAILY_LIMIT_EXCEEDED);
             return respond(429, { error: DAILY_LIMIT_EXCEEDED, dailyLimit: reserve.dailyLimit, dailySpent: reserve.dailySpent, requestId, remaining: reserve.remaining });
           }
-          if (!withdrawn) await update("failed", { error: "Insufficient credits", generationId }).catch(() => {});
+          if (!withdrawn) await markFailed("Insufficient credits");
           return respond(402, { error: "Insufficient credits", requestId, required: estimatedCreditsCost, available: "available" in reserve ? reserve.available : 0 });
         }
         reservationMade = true;
-        if ("newBalance" in reserve) updatedCredits = reserve.newBalance;
       } else {
         await convex.action(api.sessions.logAdminUsage, { sid, endpoint: "generate-image", modelId, estimatedCredits: reservationCreditsCost, estimatedCostUsd: reservationCostUsd, serverSecret })
           .catch((error) => logWarn("generic.admin_audit_failed", { requestId, error: error instanceof Error ? error.message : String(error) }));
@@ -413,7 +397,7 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       const fail = async (status: number, error: string, message: string, { discardImage = false, retryable, recorded = message }: { discardImage?: boolean; retryable?: boolean; recorded?: string } = {}) => {
         // Marking failed first lets a save still in flight observe it and clean up its own blobs.
         // Without a confirmed mark the hold stays held, since a save may still commit.
-        const marked = await update("failed", { error: recorded, ...(started ? { durationMs: now() - started } : {}) }).catch(() => null);
+        const marked = await markFailed(recorded);
         const body = { error, message, requestId, ...(retryable !== undefined ? { retryable } : {}) };
         if (!marked?.success) return respond(status, body);
         if (discardImage && generationId) {
@@ -422,7 +406,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         await release("generic_release_on_failure");
         return respond(status, body);
       };
-
       // 12. One provider call, references inline after the prompt in packet order.
       started = now();
       const timeoutMs = imageTimeoutMs();
@@ -430,29 +413,47 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${runtime.openRouterApiKey}`, "Content-Type": "application/json", "HTTP-Referer": process.env.OPENROUTER_REFERRER || "http://localhost:3000", "X-Title": process.env.OPENROUTER_TITLE || "visibible" },
-            body: JSON.stringify({
-              model: modelId,
-              messages: [{ role: "user", content: [
-                { type: "text", text: prompt },
-                ...sentReferences.map((r) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${Buffer.from(r.bytes).toString("base64")}` } })),
-              ] }],
-              modalities: ["image", "text"],
-              image_config: { aspect_ratio: input.aspectRatio, ...(capabilities.resolutions.length > 1 && { image_size: input.resolution }) },
-              usage: { include: true },
-            }),
-            signal: controller.signal,
-          });
-          if (!response.ok) throw await readProviderError(response);
-          return (await response.json()) as Record<string, unknown>;
+          const response = directGemini
+            ? (() => {
+                const req = buildGeminiImageRequest({
+                  modelId, prompt, references: sentReferences, aspectRatio: input.aspectRatio, resolution: input.resolution,
+                });
+                return fetchImpl(req.url, {
+                  method: "POST",
+                  headers: { "x-goog-api-key": runtime.geminiApiKey!, "Content-Type": "application/json" },
+                  body: JSON.stringify(req.body),
+                  signal: controller.signal,
+                });
+              })()
+            : fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${runtime.openRouterApiKey}`, "Content-Type": "application/json", "HTTP-Referer": process.env.OPENROUTER_REFERRER || "http://localhost:3000", "X-Title": process.env.OPENROUTER_TITLE || "visibible" },
+                body: JSON.stringify({
+                  model: modelId,
+                  messages: [{ role: "user", content: [
+                    { type: "text", text: prompt },
+                    ...sentReferences.map((r) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${Buffer.from(r.bytes).toString("base64")}` } })),
+                  ] }],
+                  modalities: ["image", "text"],
+                  image_config: { aspect_ratio: input.aspectRatio, ...(capabilities.resolutions.length > 1 && { image_size: input.resolution }) },
+                  usage: { include: true },
+                }),
+                signal: controller.signal,
+              });
+          const resolved = await response;
+          if (!resolved.ok) throw await readProviderError(resolved);
+          return (await resolved.json()) as Record<string, unknown>;
         } finally {
           clearTimeout(timer);
         }
       };
-      type ImageAttempt = { data: Record<string, unknown>; imageUrl: string; providerRequestId: string | undefined };
+      type ImageAttempt = { data: Record<string, unknown>; imageUrl: string; providerRequestId: string | undefined; directUsageUsd?: number | null };
       const toAttempt = (data: Record<string, unknown>): ImageAttempt | { noImage: string } => {
+        if (directGemini) {
+          const parsed = parseGeminiImageResponse(data, modelId);
+          if ("noImage" in parsed) return parsed;
+          return { data, imageUrl: parsed.imageUrl, providerRequestId: parsed.providerRequestId, directUsageUsd: parsed.usageUsd };
+        }
         const choices = Array.isArray(data.choices) ? data.choices : [];
         const message = choices[0] && typeof choices[0] === "object" ? (choices[0] as { message?: unknown }).message : undefined;
         const imageUrl = findResponseImageUrl(message);
@@ -496,10 +497,8 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         logWarn("generic.no_image", { requestId, generationId, ...summarizeNoImageResponse(firstData) });
         return fail(500, "Model returned no image output", first.noImage);
       }
-
-      const { data, imageUrl, providerRequestId } = first;
+      const { data, imageUrl, providerRequestId, directUsageUsd } = first;
       const durationMs = now() - started;
-
       // 13. The saved image: the work's reference text, never the reader's translation, with full provenance.
       const provenance = {
         workId, momentId, sectionId, eraId: packet.eraId, styleId: packet.styleId, styleVersion: packet.styleVersion, briefVersion: packet.briefVersion,
@@ -509,9 +508,9 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       const sourceTranslationId = workId === "bible-web" ? BIBLE_REFERENCE_TRANSLATION : workId;
       // The small copy is saved with the picture. Making it can fail; the picture is then saved alone and readers use
       // the full picture.
-      const openRouterUsageUsd = extractOpenRouterUsageUsd(data);
+      const openRouterUsageUsd = directGemini ? (directUsageUsd ?? null) : extractOpenRouterUsageUsd(data);
       // A reported cost of zero is known usage, not missing data: it settles at the one-credit minimum.
-      const reportedZero = reportsZeroUsageUsd(data);
+      const reportedZero = directGemini ? directUsageUsd === 0 : reportsZeroUsageUsd(data);
       const usedActual = openRouterUsageUsd !== null || reportedZero;
       let actualCredits = estimatedCreditsCost;
       let actualCostUsd = estimatedCostUsd;
@@ -562,6 +561,8 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
       }
       // Settlement follows persistence: a picture that could not be saved releases its hold instead of charging.
       // 14. Settlement from actual usage, or from the accepted estimate when usage is missing (recorded as estimated).
+      // Only the debit can report the final balance. A hold may exceed the actual charge.
+      let updatedCredits: number | undefined;
       let settlementPending = false;
       if (reservationMade) {
         let deduct: Awaited<ReturnType<typeof convex.action<typeof api.sessions.deductCredits>>> | undefined;
@@ -569,7 +570,7 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         // A lost response is ambiguous. A retry is safe: the second call sees the charge and reports it.
         for (let attempt = 0; attempt < 2 && deduct === undefined; attempt++) {
           try {
-            deduct = await convex.action(api.sessions.deductCredits, { sid, amount: reservedCredits, modelId, generationId, costUsd: reservationCostUsd, actualAmount: chargedCredits, actualCostUsd, serverSecret });
+            deduct = await convex.action(api.sessions.deductCredits, { ...hold, actualAmount: chargedCredits, actualCostUsd });
           } catch (error) {
             settleError = error;
           }
@@ -578,8 +579,6 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
           logApiFailure({ context: requestContext, stage: "generic_settlement", error: settleError, statusCode: 500, sid, generationId });
           const settledState = await convex.query(api.verseImages.getSettlementState, { generationId, sid, serverSecret }).catch(() => null);
           if (settledState === "charged") {
-            // The post-reservation balance is stale; omit it rather than report a wrong number.
-            updatedCredits = undefined;
             logSettlementEvent({ context: requestContext, outcome: "confirmed", sid, generationId, details: { actualCredits: chargedCredits, usedActual, recovered: true } });
           } else {
             // Unknown or not charged: keep the image and its hold. The stale sweep releases the hold if the
@@ -596,13 +595,12 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         if (deduct) logSettlementEvent({ context: requestContext, outcome: "confirmed", sid, generationId, details: { actualCredits: chargedCredits, usedActual } });
       }
       void convex.mutation(api.modelStats.recordGeneration, { modelId, durationMs, serverSecret }).catch(() => {});
-
       // 15. The cost event, with the outbox when persistence is slow or down.
+      const billing = { usedFallbackEstimate: !usedActual, actualCreditsCost: chargedCredits, actualCostUsd: chargedCostUsd, durationMs };
       const costEvent = {
         sid, requestId, generationId, modelId, verseId: unit.id, translationId: input.translationId, styleProfileId: style.id, reference: input.reference,
-        aspectRatio: input.aspectRatio, resolution: input.resolution, usedFallbackEstimate: !usedActual,
-        estimatedCreditsCost, estimatedCostUsd, reservationCreditsCost, reservationCostUsd,
-        actualCreditsCost: chargedCredits, actualCostUsd: chargedCostUsd, ...(openRouterUsageUsd !== null ? { openRouterUsageUsd } : {}), durationMs,
+        aspectRatio: input.aspectRatio, resolution: input.resolution, ...billing, estimatedCreditsCost, estimatedCostUsd, reservationCreditsCost, reservationCostUsd,
+        ...(openRouterUsageUsd !== null ? { openRouterUsageUsd } : {}),
       };
       try {
         await withTimeout(convex.action(api.costs.recordImageCostEvent, { ...costEvent, serverSecret }), COST_EVENT_PERSIST_TIMEOUT_MS, "Cost event persistence timeout");
@@ -613,22 +611,15 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
           logApiFailure({ context: requestContext, stage: "cost_event_outbox_enqueue", error: enqueueError, statusCode: 500, sid, generationId });
         });
       }
-
-      await update("succeeded", { generationId, providerRequestId, usedFallbackEstimate: !usedActual, actualCreditsCost: chargedCredits, actualCostUsd: chargedCostUsd, durationMs }).catch(() => {});
+      await update("succeeded", { providerRequestId, ...billing }).catch(() => {});
       logInfo("generic.generated", { requestId, generationId, sid: redactSid(sid), workId, momentId, styleId: style.id, references: sentReferences.length, promptChars: prompt.length, credits: chargedCredits, durationMs });
-
       return respond(200, {
-        requestId, engine: "generic", imageUrl, ...(savedImageId ? { savedImageId } : {}),
-        model: modelId, provider: getProviderName(modelId), providerRequestId, generationId,
-        prompt, promptVersion: LEAN_PROMPT_VERSION, reference: context.moment.reference,
-        translationId: sourceTranslationId, requestTranslationId: input.translationId, verseText: context.moment.text,
-        generationNumber: input.generationNumber ?? undefined, style: style.id,
-        creditsCost: chargedCredits, costUsd: chargedCostUsd,
+        requestId, engine: "generic", imageUrl, ...(savedImageId ? { savedImageId } : {}), model: modelId, provider: getProviderName(modelId), providerRequestId, generationId,
+        prompt, promptVersion: LEAN_PROMPT_VERSION, reference: context.moment.reference, translationId: sourceTranslationId, requestTranslationId: input.translationId, verseText: context.moment.text,
+        generationNumber: input.generationNumber ?? undefined, style: style.id, creditsCost: chargedCredits, costUsd: chargedCostUsd,
         estimatedCreditsCost, estimatedCostUsd, maximumCreditsCost: maximumCredits, ...(quoteId ? { quoteId } : {}), billingPolicyVersion: BILLING_POLICY_VERSION,
-        openRouterUsageUsd, usedActualCost: usedActual, usedFallbackEstimate: !usedActual,
-        ...(chargeCapped && { chargeCapped }), durationMs, aspectRatio: input.aspectRatio, resolution: input.resolution,
-        billingVersion: model.billing?.version, catalogEstimatedProviderUsd: quote.providerUsd,
-        provenance,
+        openRouterUsageUsd, usedActualCost: usedActual, usedFallbackEstimate: !usedActual, ...(chargeCapped && { chargeCapped }), durationMs, aspectRatio: input.aspectRatio, resolution: input.resolution,
+        billingVersion: model.billing?.version, catalogEstimatedProviderUsd: quote.providerUsd, provenance,
         ...(updatedCredits !== undefined && { credits: updatedCredits }),
         ...(settlementPending && { billingPending: true }),
       });
@@ -637,7 +628,7 @@ export function createGenericEngine(deps: GenericEngineDeps = {}): GenericEngine
         logApiFailure({ context: requestContext, stage: "generic_unexpected", error, statusCode: 500, sid, generationId });
         if (generationId) {
           const message = error instanceof Error ? error.message : "Failed to generate image";
-          const marked = await update("failed", { error: message, ...(started ? { durationMs: now() - started } : {}) }).catch(() => null);
+          const marked = await markFailed(message);
           // A confirmed mark releases the hold; an existing picture stays and survives as the replay result.
           if (marked?.success) await release("generic_release_after_unexpected_error");
           return respond(500, { error: "Failed to generate image", requestId: input.requestId });

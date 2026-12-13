@@ -1,0 +1,1109 @@
+{
+  "comparison": "V3 immediately before and after chapter read-ahead and business logic consolidation",
+  "browser": "Ardia",
+  "mobile": {
+    "cpuSlowdown": 4,
+    "latencyMs": 100,
+    "downBytesPerSecond": 200000,
+    "upBytesPerSecond": 93750
+  },
+  "viewport": [
+    390,
+    844
+  ],
+  "reducedMotion": true,
+  "quote": "free guest fixture on both builds",
+  "order": [
+    "before",
+    "after",
+    "after",
+    "before"
+  ],
+  "batches": 3,
+  "secondaryBatches": 2,
+  "linkedScriptGzip": 142946,
+  "before": {
+    "metrics": {
+      "largestPaintMs": 862.0,
+      "layoutShift": 0.0024,
+      "firstPaintMs": 862.0,
+      "loadMs": 1590.3,
+      "js": 142487.0,
+      "css": 18292.0,
+      "html": 10314.0,
+      "total": 245101.0,
+      "lookMs": 152.55,
+      "chapterMs": 149.35,
+      "turnMs": 5.7,
+      "turnP90Ms": 7.4,
+      "john1ExtraRequests": 0,
+      "scriptGzip": 142471,
+      "appLines": 29515,
+      "appBytes": 1667565,
+      "appTokens": 261817,
+      "repeated": 2083
+    },
+    "secondary": {
+      "/genesis/2/1": {
+        "chapterMs": 143.45,
+        "html": 6374.0,
+        "initial": 440839.0,
+        "throughTurn": 442951.0,
+        "turnsUsingNextData": 4
+      },
+      "/john/2/1": {
+        "chapterMs": 180.6,
+        "html": 10428.0,
+        "initial": 245215.0,
+        "throughTurn": 246920.0,
+        "turnsUsingNextData": 4
+      },
+      "/psalms/119/1": {
+        "chapterMs": 196.3,
+        "html": 7038.0,
+        "initial": 241825.0,
+        "throughTurn": 247005.0,
+        "turnsUsingNextData": 4
+      }
+    },
+    "mobileVisits": [
+      {
+        "largestPaintMs": 956,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 956,
+        "loadMs": 1913.3,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 154.6,
+        "chapterMs": 148.8
+      },
+      {
+        "largestPaintMs": 872,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 872,
+        "loadMs": 1586.5,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 193.7,
+        "chapterMs": 147.9
+      },
+      {
+        "largestPaintMs": 844,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 844,
+        "loadMs": 1852.6,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 157,
+        "chapterMs": 173.1
+      },
+      {
+        "largestPaintMs": 848,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 848,
+        "loadMs": 1593.6,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 149.9,
+        "chapterMs": 159.3
+      },
+      {
+        "largestPaintMs": 860,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 860,
+        "loadMs": 1567.5,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 142.1,
+        "chapterMs": 148.6
+      },
+      {
+        "largestPaintMs": 864,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 864,
+        "loadMs": 1587,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 150.5,
+        "chapterMs": 149.9
+      }
+    ],
+    "warmVisits": [
+      {
+        "js": 142487,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.5,
+          6.6,
+          6.7,
+          5.2,
+          5.9,
+          5.4,
+          8,
+          5.2,
+          5.7,
+          5.3,
+          5.3,
+          5.6,
+          5.4,
+          5.7,
+          5.1,
+          5.1,
+          5,
+          5.4,
+          5.4,
+          6
+        ]
+      },
+      {
+        "js": 142487,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          7.6,
+          6.4,
+          4.9,
+          5.7,
+          5,
+          5.2,
+          5.1,
+          5.7,
+          5.9,
+          4.9,
+          6,
+          6.2,
+          6.9,
+          7,
+          6.3,
+          7.2,
+          5.4,
+          7.6,
+          6.6,
+          6.3
+        ]
+      },
+      {
+        "js": 142487,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9,
+          6.6,
+          5.7,
+          6.2,
+          5.4,
+          5.4,
+          5.6,
+          5.7,
+          6,
+          6.6,
+          6.2,
+          5.1,
+          5.3,
+          7.4,
+          4.8,
+          5.9,
+          4.7,
+          5,
+          5.1,
+          5.2
+        ]
+      },
+      {
+        "js": 142487,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.3,
+          5.8,
+          5.8,
+          5.3,
+          7.7,
+          5.4,
+          5.1,
+          5.3,
+          5.1,
+          6.6,
+          6.2,
+          5.4,
+          5.4,
+          7.8,
+          5.4,
+          4.9,
+          5.3,
+          5.3,
+          7.8,
+          5.1
+        ]
+      },
+      {
+        "js": 142487,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.5,
+          6.8,
+          6.2,
+          5.8,
+          5,
+          5.3,
+          5.7,
+          7.4,
+          6.8,
+          5.7,
+          6.4,
+          5.5,
+          4.9,
+          6.4,
+          5.9,
+          5.4,
+          7.5,
+          6.7,
+          6.5,
+          5.9
+        ]
+      },
+      {
+        "js": 142487,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9,
+          6.2,
+          6.3,
+          5,
+          5,
+          5.3,
+          5.1,
+          5.3,
+          5.9,
+          5.2,
+          5.3,
+          6.1,
+          5.2,
+          5.7,
+          4.9,
+          4.9,
+          4.9,
+          5,
+          4.8,
+          5
+        ]
+      }
+    ],
+    "crossings": [
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 162.1,
+        "html": 10428,
+        "initial": 245215,
+        "throughTurn": 246920,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/john/2/1.json?book=john&chapter=2&verse=1",
+            "bytes": 1705
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 144.5,
+        "html": 6374,
+        "initial": 440839,
+        "throughTurn": 442951,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/genesis/2/1.json?book=genesis&chapter=2&verse=1",
+            "bytes": 2112
+          }
+        ]
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 784.8,
+        "html": 7038,
+        "initial": 241825,
+        "throughTurn": 247005,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/psalms/119/1.json?book=psalms&chapter=119&verse=1",
+            "bytes": 5180
+          }
+        ]
+      },
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 880.6,
+        "html": 10428,
+        "initial": 245215,
+        "throughTurn": 246920,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/john/2/1.json?book=john&chapter=2&verse=1",
+            "bytes": 1705
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 142.4,
+        "html": 6374,
+        "initial": 440839,
+        "throughTurn": 442951,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/genesis/2/1.json?book=genesis&chapter=2&verse=1",
+            "bytes": 2112
+          }
+        ]
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 194.9,
+        "html": 7038,
+        "initial": 241825,
+        "throughTurn": 247005,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/psalms/119/1.json?book=psalms&chapter=119&verse=1",
+            "bytes": 5180
+          }
+        ]
+      },
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 163.5,
+        "html": 10428,
+        "initial": 245215,
+        "throughTurn": 246920,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/john/2/1.json?book=john&chapter=2&verse=1",
+            "bytes": 1705
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 147.7,
+        "html": 6374,
+        "initial": 440839,
+        "throughTurn": 442951,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/genesis/2/1.json?book=genesis&chapter=2&verse=1",
+            "bytes": 2112
+          }
+        ]
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 191.7,
+        "html": 7038,
+        "initial": 241825,
+        "throughTurn": 247005,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/psalms/119/1.json?book=psalms&chapter=119&verse=1",
+            "bytes": 5180
+          }
+        ]
+      },
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 197.7,
+        "html": 10428,
+        "initial": 245215,
+        "throughTurn": 246920,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/john/2/1.json?book=john&chapter=2&verse=1",
+            "bytes": 1705
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 142.2,
+        "html": 6374,
+        "initial": 440839,
+        "throughTurn": 442951,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/genesis/2/1.json?book=genesis&chapter=2&verse=1",
+            "bytes": 2112
+          }
+        ]
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 197.7,
+        "html": 7038,
+        "initial": 241825,
+        "throughTurn": 247005,
+        "chapterData": [
+          {
+            "url": "/_next/data/Kq5h5AYPXhhsgNnXeHdLS/psalms/119/1.json?book=psalms&chapter=119&verse=1",
+            "bytes": 5180
+          }
+        ]
+      }
+    ],
+    "source": {
+      "files": 460,
+      "bytes": 3590923,
+      "lines": 65569,
+      "logic": {
+        "files": 254,
+        "tokens": 261817,
+        "repeated": 2083,
+        "window": 60,
+        "largest": [
+          [
+            "convex/schema.ts \u2192 convex/verseImages.ts",
+            187
+          ],
+          [
+            "convex/sessions.ts \u2192 convex/sessions.ts",
+            154
+          ],
+          [
+            "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+            145
+          ],
+          [
+            "convex/verseImages.ts \u2192 convex/verseImages.ts",
+            121
+          ],
+          [
+            "convex/invoices.ts \u2192 convex/invoices.ts",
+            113
+          ],
+          [
+            "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+            103
+          ],
+          [
+            "convex/costs.ts \u2192 convex/costs.ts",
+            85
+          ],
+          [
+            "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+            80
+          ],
+          [
+            "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+            79
+          ],
+          [
+            "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+            78
+          ],
+          [
+            "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+            74
+          ],
+          [
+            "convex/guestAuth.ts \u2192 convex/sessions.ts",
+            72
+          ],
+          [
+            "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+            71
+          ],
+          [
+            "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+            70
+          ],
+          [
+            "convex/quotes.ts \u2192 convex/quotes.ts",
+            69
+          ],
+          [
+            "convex/analysis.ts \u2192 convex/schema.ts",
+            68
+          ],
+          [
+            "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+            68
+          ],
+          [
+            "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+            67
+          ],
+          [
+            "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+            66
+          ],
+          [
+            "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+            64
+          ],
+          [
+            "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+            64
+          ],
+          [
+            "convex/quotes.ts \u2192 convex/schema.ts",
+            62
+          ],
+          [
+            "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+            62
+          ],
+          [
+            "src/app/api/invoice/[id]/route.ts \u2192 src/app/api/invoice/route.ts",
+            61
+          ]
+        ]
+      }
+    }
+  },
+  "after": {
+    "metrics": {
+      "largestPaintMs": 872.0,
+      "layoutShift": 0.0023,
+      "firstPaintMs": 872.0,
+      "loadMs": 1596.95,
+      "js": 142943.0,
+      "css": 18357.0,
+      "html": 10320.0,
+      "total": 250112.0,
+      "lookMs": 157.05,
+      "chapterMs": 24.35,
+      "turnMs": 5.9,
+      "turnP90Ms": 7.4,
+      "john1ExtraRequests": 0,
+      "scriptGzip": 142927,
+      "appLines": 29519,
+      "appBytes": 1664355,
+      "appTokens": 260774,
+      "repeated": 1146
+    },
+    "secondary": {
+      "/genesis/2/1": {
+        "chapterMs": 14.8,
+        "html": 8182.0,
+        "initial": 443168.0,
+        "throughTurn": 443168.0,
+        "turnsUsingNextData": 0
+      },
+      "/john/2/1": {
+        "chapterMs": 38.9,
+        "html": 11691.0,
+        "initial": 249880.0,
+        "throughTurn": 249880.0,
+        "turnsUsingNextData": 0
+      },
+      "/psalms/119/1": {
+        "chapterMs": 51.55,
+        "html": 11914.0,
+        "initial": 247431.0,
+        "throughTurn": 247431.0,
+        "turnsUsingNextData": 0
+      }
+    },
+    "mobileVisits": [
+      {
+        "largestPaintMs": 1012,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 1012,
+        "loadMs": 1726.5,
+        "js": 142943,
+        "css": 18357,
+        "html": 10320,
+        "total": 250112,
+        "lookMs": 154.8,
+        "chapterMs": 24.9
+      },
+      {
+        "largestPaintMs": 876,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 876,
+        "loadMs": 1604.9,
+        "js": 142943,
+        "css": 18357,
+        "html": 10320,
+        "total": 250112,
+        "lookMs": 672.7,
+        "chapterMs": 24.4
+      },
+      {
+        "largestPaintMs": 1068,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 1068,
+        "loadMs": 1784.2,
+        "js": 142943,
+        "css": 18357,
+        "html": 10320,
+        "total": 250112,
+        "lookMs": 156,
+        "chapterMs": 24.3
+      },
+      {
+        "largestPaintMs": 832,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 832,
+        "loadMs": 1558.9,
+        "js": 142943,
+        "css": 18357,
+        "html": 10320,
+        "total": 250112,
+        "lookMs": 453,
+        "chapterMs": 24.7
+      },
+      {
+        "largestPaintMs": 816,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 816,
+        "loadMs": 1558.1,
+        "js": 142943,
+        "css": 18357,
+        "html": 10320,
+        "total": 250112,
+        "lookMs": 144.4,
+        "chapterMs": 21.9
+      },
+      {
+        "largestPaintMs": 868,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 868,
+        "loadMs": 1589,
+        "js": 142943,
+        "css": 18357,
+        "html": 10320,
+        "total": 250112,
+        "lookMs": 158.1,
+        "chapterMs": 23.4
+      }
+    ],
+    "warmVisits": [
+      {
+        "js": 142943,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.5,
+          6.9,
+          7.3,
+          7.4,
+          7.2,
+          7,
+          6.6,
+          5.9,
+          7.3,
+          6.9,
+          5.3,
+          5.2,
+          5.4,
+          5.7,
+          7.6,
+          5.6,
+          7.6,
+          5.9,
+          6,
+          5.1
+        ]
+      },
+      {
+        "js": 142943,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          8.9,
+          6,
+          6.6,
+          6,
+          7.9,
+          6.5,
+          5.9,
+          5.7,
+          6.8,
+          7.1,
+          6.1,
+          7.4,
+          7,
+          6.6,
+          5.5,
+          5,
+          4.8,
+          5.7,
+          5.1,
+          4.9
+        ]
+      },
+      {
+        "js": 142943,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.2,
+          6.1,
+          6.5,
+          5.1,
+          7.2,
+          5.2,
+          5.4,
+          5.5,
+          5.5,
+          6.7,
+          4.9,
+          5.2,
+          4.7,
+          5.6,
+          5.8,
+          5.5,
+          7.1,
+          4.6,
+          5.1,
+          4.9
+        ]
+      },
+      {
+        "js": 142943,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9,
+          5.6,
+          6.6,
+          5.4,
+          5.3,
+          6.9,
+          7,
+          6.3,
+          5.9,
+          5.3,
+          5,
+          4.9,
+          5.7,
+          8,
+          5.5,
+          5.1,
+          5.8,
+          5.3,
+          7.1,
+          5.4
+        ]
+      },
+      {
+        "js": 142943,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.1,
+          6.9,
+          6.1,
+          6.5,
+          5.6,
+          5.6,
+          5.6,
+          5.8,
+          6.8,
+          6.8,
+          5.5,
+          5.4,
+          5.9,
+          6.6,
+          5.8,
+          6.3,
+          5.2,
+          6,
+          5.9,
+          6.1
+        ]
+      },
+      {
+        "js": 142943,
+        "paths": [
+          "/john/1/5"
+        ],
+        "durations": [
+          9.1,
+          6,
+          6.3,
+          5.3,
+          6.9,
+          5.6,
+          5.1,
+          8.1,
+          7.4,
+          7.2,
+          5.7,
+          4.8,
+          4.4,
+          6.1,
+          5.1,
+          5,
+          4.8,
+          5.6,
+          5.8,
+          6
+        ]
+      }
+    ],
+    "crossings": [
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 37.5,
+        "html": 11691,
+        "initial": 249880,
+        "throughTurn": 249880,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=luke&chapter=24&translation=web",
+            "bytes": 2881
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 14.9,
+        "html": 8182,
+        "initial": 443168,
+        "throughTurn": 443168,
+        "chapterData": []
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 51.8,
+        "html": 11914,
+        "initial": 247431,
+        "throughTurn": 247431,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=psalms&chapter=117&translation=web",
+            "bytes": 209
+          }
+        ]
+      },
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 41.6,
+        "html": 11691,
+        "initial": 249880,
+        "throughTurn": 250428,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=luke&chapter=24&translation=web",
+            "bytes": 2881
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 15.9,
+        "html": 8182,
+        "initial": 443168,
+        "throughTurn": 443168,
+        "chapterData": []
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 52,
+        "html": 11914,
+        "initial": 247431,
+        "throughTurn": 247431,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=psalms&chapter=117&translation=web",
+            "bytes": 209
+          }
+        ]
+      },
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 40.2,
+        "html": 11691,
+        "initial": 249880,
+        "throughTurn": 249880,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=luke&chapter=24&translation=web",
+            "bytes": 2881
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 14.7,
+        "html": 8182,
+        "initial": 443168,
+        "throughTurn": 443168,
+        "chapterData": []
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 50.8,
+        "html": 11914,
+        "initial": 247431,
+        "throughTurn": 247431,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=psalms&chapter=117&translation=web",
+            "bytes": 209
+          }
+        ]
+      },
+      {
+        "from": "/john/1/51",
+        "to": "/john/2/1",
+        "chapterMs": 37.6,
+        "html": 11691,
+        "initial": 249880,
+        "throughTurn": 249880,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=luke&chapter=24&translation=web",
+            "bytes": 2881
+          }
+        ]
+      },
+      {
+        "from": "/genesis/1/31",
+        "to": "/genesis/2/1",
+        "chapterMs": 14.1,
+        "html": 8182,
+        "initial": 443168,
+        "throughTurn": 443168,
+        "chapterData": []
+      },
+      {
+        "from": "/psalms/118/29",
+        "to": "/psalms/119/1",
+        "chapterMs": 51.3,
+        "html": 11914,
+        "initial": 247431,
+        "throughTurn": 247431,
+        "chapterData": [
+          {
+            "url": "/api/reader?book=psalms&chapter=117&translation=web",
+            "bytes": 209
+          }
+        ]
+      }
+    ],
+    "source": {
+      "files": 467,
+      "bytes": 3594785,
+      "lines": 65705,
+      "logic": {
+        "files": 259,
+        "tokens": 260774,
+        "repeated": 1146,
+        "window": 60,
+        "largest": [
+          [
+            "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+            103
+          ],
+          [
+            "convex/costs.ts \u2192 convex/costs.ts",
+            85
+          ],
+          [
+            "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+            80
+          ],
+          [
+            "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+            79
+          ],
+          [
+            "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+            78
+          ],
+          [
+            "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+            71
+          ],
+          [
+            "convex/quotes.ts \u2192 convex/quotes.ts",
+            69
+          ],
+          [
+            "convex/analysis.ts \u2192 convex/schema.ts",
+            68
+          ],
+          [
+            "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+            68
+          ],
+          [
+            "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+            67
+          ],
+          [
+            "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+            66
+          ],
+          [
+            "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+            64
+          ],
+          [
+            "convex/sessions.ts \u2192 convex/sessions.ts",
+            63
+          ],
+          [
+            "convex/quotes.ts \u2192 convex/schema.ts",
+            62
+          ],
+          [
+            "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+            62
+          ],
+          [
+            "convex/verseImages.ts \u2192 convex/verseImages.ts",
+            61
+          ]
+        ]
+      }
+    }
+  }
+}

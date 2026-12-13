@@ -1,5 +1,4 @@
 "use client";
-
 import { AdvancedItem } from "@/components/spread/advanced/item";
 import { useLayers } from "@/components/spread/layers";
 import { useSession } from "@/context/session-context";
@@ -8,11 +7,9 @@ import { useSession } from "@/context/session-context";
 export function WelcomeItem() {
   const { showWelcome } = useSession();
   const { closeLayer } = useLayers();
-
   return (
     <AdvancedItem title="Welcome">
-      <button
-        type="button"
+      <button type="button"
         onClick={() => {
           closeLayer();
           showWelcome();
@@ -21,6 +18,5 @@ export function WelcomeItem() {
       >
         Show the welcome
       </button>
-    </AdvancedItem>
-  );
+    </AdvancedItem>);
 }

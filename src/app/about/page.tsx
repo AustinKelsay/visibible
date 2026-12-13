@@ -3,12 +3,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { Footer } from "@/components/footer";
 
-export const metadata: Metadata = {
-  title: "About - Visibible",
-  description:
-    "How Visibible works, what it costs, and why it exists.",
-};
-
+export const metadata: Metadata = { title: "About - Visibible", description: "How Visibible works, what it costs, and why it exists." };
 const sections = [
   {
     title: "What This Is",
@@ -68,7 +63,6 @@ export default function AboutPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <SiteHeader />
-
       <main className="flex-1">
         <section className="border-b border-[var(--divider)]">
           <div className="max-w-4xl mx-auto px-4 py-8 sm:py-20">
@@ -85,14 +79,11 @@ export default function AboutPage() {
             </div>
           </div>
         </section>
-
         <section className="max-w-4xl mx-auto px-4 py-8 sm:py-14">
           <div className="grid gap-4 sm:gap-5">
             {sections.map((section) => (
-              <article
-                key={section.title}
-                className="rounded-[var(--radius-lg)] border border-[var(--divider)] bg-[var(--surface)] p-5 sm:p-7"
-              >
+              <article key={section.title}
+                className="rounded-[var(--radius-lg)] border border-[var(--divider)] bg-[var(--surface)] p-5 sm:p-7">
                 <h2 className="text-xl font-semibold tracking-tight text-[var(--foreground)]">
                   {section.title}
                 </h2>
@@ -104,28 +95,20 @@ export default function AboutPage() {
               </article>
             ))}
           </div>
-
           <div className="mt-10 rounded-[var(--radius-lg)] border border-[var(--divider)] p-5 sm:p-7">
             <h2 className="text-xl font-semibold tracking-tight text-[var(--foreground)]">
               Open Source
             </h2>
             <p className="mt-3 text-sm sm:text-base leading-7 text-[var(--foreground)]/80">
               Visibible is open source. The code is on{" "}
-              <Link
-                href="https://github.com/AustinKelsay/visibible"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[var(--foreground)] underline underline-offset-4"
-              >
+              <Link href="https://github.com/AustinKelsay/visibible" target="_blank" rel="noopener noreferrer"
+                className="text-[var(--foreground)] underline underline-offset-4">
                 GitHub
-              </Link>
-              .
+              </Link>.
             </p>
           </div>
         </section>
       </main>
-
       <Footer />
-    </div>
-  );
+    </div>);
 }

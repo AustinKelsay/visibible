@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "convex/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import VersePage from "./verse-fixture";
 import { clearBibleApiCache } from "@/lib/bible-api";
 import { trackContentsOpened, trackCreditsInsufficient, trackVerseNavigation } from "@/lib/analytics";
 import { noteTurnAway } from "@/components/spread/page-turn";
@@ -17,11 +17,11 @@ import { DEFAULT_IMAGE_MODEL } from "@/lib/image-models";
 const push = vi.fn();
 let artStyle = "classical";
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => "web" }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/john/1/5",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
@@ -155,7 +155,7 @@ async function openVerse(book: string, chapter: string, verse: string, searchPar
 
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Contents"]');
 const passageName = () => document.querySelector<HTMLButtonElement>('nav[aria-label="Turn the page"] button[aria-haspopup="dialog"]')!;
-const tiles = () => [...(dialog()?.querySelectorAll<HTMLAnchorElement>('a[href^="/"]') ?? [])];
+const tiles = () => [...(dialog()?.querySelectorAll<HTMLAnchorElement>('a[href^="/"]:not(nav[aria-label="Illustrated chapters"] a)') ?? [])];
 const tile = (verse: number) => tiles().find((link) => link.getAttribute("aria-label")?.startsWith(`Verse ${verse}`))!;
 const button = (name: string) => [...(dialog()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => (b.getAttribute("aria-label") ?? b.textContent?.trim()) === name)!;
 
@@ -172,6 +172,7 @@ function type(field: HTMLInputElement, value: string) {
 
 async function openContents() {
   await act(async () => { passageName().click(); });
+  await act(async () => { await vi.dynamicImportSettled(); });
   await act(async () => { await Promise.resolve(); });
   // The image catalog's price arrives.
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -210,6 +211,17 @@ afterEach(() => {
 });
 
 describe("Contents", () => {
+  it("discovers newly illustrated chapters and opens their first visible painting", async () => {
+    savedPictures = [picture("ruth-2-6", "a", 1), picture("ruth-2-8", "b", 2), picture("ruth-2-1", "private", 3, "icon")];
+    await openVerse("john", "1", "5");
+    await openContents();
+    const shortcut = dialog()!.querySelector<HTMLAnchorElement>('a[aria-label="Ruth 2, 2 pictures"]')!;
+    expect(shortcut.getAttribute("href")).toBe("/ruth/2/6");
+    click(shortcut);
+    expect(push).toHaveBeenCalledWith("/ruth/2/6");
+    expect(dialog()).toBeNull();
+  });
+
   it("opens from the passage name as the current chapter's wall, one numbered tile per verse, the current one marked", async () => {
     await openVerse("john", "1", "5");
     expect(dialog()).toBeNull();

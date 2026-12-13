@@ -62,3 +62,52 @@ describe("expired-session retention", () => {
   });
 
 });
+
+describe("retention windows", () => {
+  it("continues through full rate-limit pages and keeps rows exactly at the cutoff", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const hour = 3600000;
+    await t.run(async ctx => {
+      for (let i = 0; i <= 251; i++) {
+        await ctx.db.insert("rateLimits", {
+          identifier: String(i), endpoint: "chat", count: 1, windowStart: Date.now() - hour - i,
+        });
+      }
+      for (const age of [hour, 24 * hour, 25 * hour]) {
+        await ctx.db.insert("adminLoginAttempts", { ipHash: String(age), attemptCount: 1, lastAttempt: Date.now() - age });
+      }
+    });
+    expect(await t.mutation(internal.cleanup.cleanupStaleRateLimits, {})).toEqual({
+      deleted: 251, pagesScanned: 2, hasMore: false,
+    });
+    expect(await t.mutation(internal.cleanup.cleanupAdminLoginAttempts, {})).toEqual({
+      deleted: 1, pagesScanned: 1, hasMore: false,
+    });
+  });
+
+  it("retains unprocessed costs and expires only older feedback and audit rows", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const day = 86400000;
+    await t.run(async ctx => {
+      for (const status of ["pending", "processed"]) {
+        await ctx.db.insert("costEventOutbox", {
+          eventType: "test", payload: {}, status, attemptCount: 0, nextRetryAt: Date.now() - 8 * day,
+          createdAt: 1, updatedAt: 1,
+        });
+      }
+      for (const age of [364, 365, 366]) {
+        const createdAt = Date.now() - age * day;
+        await ctx.db.insert("feedback", { message: "Test", createdAt });
+        await ctx.db.insert("adminAuditLog", {
+          sid: "test", endpoint: "chat", modelId: "test", estimatedCredits: 0, estimatedCostUsd: 0, createdAt,
+        });
+      }
+    });
+    expect(await t.mutation(internal.cleanup.cleanupProcessedCostEvents, {})).toEqual({ deleted: 1 });
+    expect(await t.run(ctx => ctx.db.query("costEventOutbox").unique())).toMatchObject({ status: "pending" });
+    expect(await t.mutation(internal.cleanup.cleanupOldFeedback, {})).toEqual({ deleted: 1 });
+    expect(await t.mutation(internal.cleanup.cleanupAdminAuditLog, {})).toEqual({ deleted: 1 });
+  });
+});

@@ -16,9 +16,7 @@ function failure(error: string, status: number) {
 export async function POST(request: Request) {
   if (!validateOrigin(request)) return failure("Invalid origin", 403);
   const cookieStore = await cookies();
-  if (!validateCsrfToken(request, cookieStore.get(CSRF_COOKIE_NAME)?.value)) {
-    return failure("Refresh the page and try again", 403);
-  }
+  if (!validateCsrfToken(request, cookieStore.get(CSRF_COOKIE_NAME)?.value)) return failure("Refresh the page and try again", 403);
   // Verification uses the new key only; old cookies are never recovery evidence.
   const session = await validateSessionWithIp(request);
   if (!session.valid || !session.sid || !session.currentIpHash) {
@@ -26,7 +24,6 @@ export async function POST(request: Request) {
   }
   const convex = getConvexClient();
   if (!convex) return failure("Recovery is temporarily unavailable", 503);
-
   try {
     const serverSecret = getConvexServerSecret();
     const limit = await convex.mutation(api.rateLimit.checkRateLimit, {
@@ -37,8 +34,6 @@ export async function POST(request: Request) {
       response.headers.set("Retry-After", String(limit.retryAfter ?? 900));
       return response;
     }
-
-    // Bound the body even if Content-Length is absent or dishonest.
     const reader = request.body?.getReader();
     if (!reader) return failure("Enter a valid recovery code", 400);
     let text = "";
@@ -62,12 +57,9 @@ export async function POST(request: Request) {
     let code: unknown;
     try { code = JSON.parse(text)?.code; }
     catch { return failure("Enter a valid recovery code", 400); }
-    if (typeof code !== "string" || !/^[a-f0-9]{64}$/.test(code)) {
-      return failure("Enter a valid recovery code", 400);
-    }
+    if (typeof code !== "string" || !/^[a-f0-9]{64}$/.test(code)) return failure("Enter a valid recovery code", 400);
     const result = await convex.mutation(api.sessionRecovery.redeem, {
-      serverSecret, tokenHash: createHash("sha256").update(code).digest("hex"),
-      requesterSid: session.sid, ipHash: session.currentIpHash,
+      serverSecret, tokenHash: createHash("sha256").update(code).digest("hex"), requesterSid: session.sid, ipHash: session.currentIpHash,
     });
     if (!result.ok) {
       return result.reason === "use_empty_session"
@@ -80,7 +72,6 @@ export async function POST(request: Request) {
     response.cookies.set(getCsrfCookieOptions(generateCsrfToken()));
     return response;
   } catch {
-    // Do not log request bodies, claim hashes, cookies or backend error payloads.
     return failure("Recovery is temporarily unavailable. You can retry with the same code", 503);
   }
 }

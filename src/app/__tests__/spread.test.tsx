@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "convex/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import renderVerse from "./verse-fixture";
 import { TRANSLATIONS, clearBibleApiCache, type Translation } from "@/lib/bible-api";
 import { trackVerseNavigation, trackWholePictureOpened } from "@/lib/analytics";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/image-models";
@@ -18,13 +18,14 @@ import { answerPictureRead, type SavedPicture } from "./fake-picture-reads";
 const push = vi.fn();
 const prefetch = vi.fn();
 let translation: Translation = "web";
+const VersePage = (request: Parameters<typeof renderVerse>[0]) => renderVerse(request, translation);
 let artStyle = "classical";
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => translation }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch, refresh: vi.fn() }),
-  usePathname: () => "/genesis/1/1",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
@@ -51,7 +52,8 @@ vi.mock("convex/react", () => ({
   useMutation: () => vi.fn(async () => ({ success: true })),
   useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
 }));
-vi.mock("@/components/convex-client-provider", () => ({ useConvexEnabled: () => true }));
+let connected = true;
+vi.mock("@/components/convex-client-provider", () => ({ useConvexEnabled: () => connected }));
 // Whether automatic painting is on: a tiny store, so turning the switch re-renders the reader as the real preference does.
 let autoGenerate = false;
 const autoGenerateListeners = new Set<() => void>();
@@ -121,6 +123,7 @@ function pressKey(key: string, target: EventTarget = document.body) {
 }
 
 beforeEach(() => {
+  connected = true;
   clearBibleApiCache();
   vi.clearAllMocks();
   translation = "web";
@@ -191,6 +194,17 @@ describe("the spread for a painted verse", () => {
     expect(words?.textContent).toContain("In the beginning, God created the heavens and the earth.");
     expect(words?.textContent).toContain("World English Bible");
     expect(words?.textContent).toContain("1 / 31");
+  });
+
+  it("shows a cached full painting without requesting or fading through its thumbnail", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(1376);
+    savedPictures = [
+      { id: "genesis-1-1:a", imageUrl: "https://img.test/full.png", thumbnailUrl: "https://img.test/thumb.webp", artStyle: "classical", createdAt: 1 },
+    ];
+    await openVerse("genesis", "1", "1");
+    expect(container.querySelector('img[src="https://img.test/thumb.webp"]')).toBeNull();
+    expect(container.querySelector<HTMLImageElement>('img[alt="Picture of Genesis 1:1"]')?.style.opacity).toBe("");
   });
 
   it("shows the picture's thumbnail first and replaces it with the full picture once that has loaded", async () => {
@@ -384,6 +398,9 @@ describe("an unpainted verse", () => {
     const glow = pictureArea()?.querySelector("canvas");
     expect(glow?.getAttribute("data-glow")).toBe("https://img.test/3-small.webp");
     expect(glow?.getAttribute("aria-hidden")).toBe("true");
+    const separateReads = vi.mocked(useQuery).mock.calls.filter(([query, args]) =>
+      args !== "skip" && getFunctionName(query) === "verseImages:getNearestEarlierPicture");
+    expect(separateReads.length).toBe(0);
     expect(glow?.className).not.toMatch(/blur/);
     expect(pictureArea()?.textContent).toContain("No picture for John 1:5 yet");
   });
@@ -410,6 +427,21 @@ describe("an unpainted verse", () => {
     expect(paintRequests).toEqual([expect.objectContaining({ reference: "John 1:6", style: "classical", quoteId: "quote-1" })]);
     expect(paintRequests[0]).not.toHaveProperty("automatic");
     expect(buyCredits).not.toHaveBeenCalled();
+  });
+
+  it("submits one paid request for a double click and follows a reused request through failure", async () => {
+    session = { ...session, credits: 10 };
+    paintAnswers.push(() => json({ requestId: "in-flight", reused: true }, 202));
+    await openVerse("john", "1", "6");
+    await settle();
+    const paint = button(/^Paint this verse/)!;
+    await act(async () => { paint.click(); paint.click(); });
+    expect(paintRequests).toHaveLength(1);
+    expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
+    requestStatus = { status: "failed", error: "The original painting failed." };
+    await openVerse("john", "1", "6");
+    expect(pictureArea()?.querySelector('[role="alert"]')?.textContent).toBe("The original painting failed.");
+    expect(button("Try again")).toBeDefined();
   });
 
   it("asks a reader whose balance cannot cover it to get credits, and opens the credits dialog only when pressed", async () => {
@@ -457,6 +489,8 @@ describe("an unpainted verse", () => {
     expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
     expect(button(/^Paint this verse/)).toBeUndefined();
 
+    await settle();
+    expect(quoteRequests).toHaveLength(1); // No second price while waiting for the saved picture.
     // The live picture list gains it (the Convex subscription re-renders the reader; here, a render does).
     savedPictures = [{ id: "john-1-6:new-picture", imageUrl: "https://img.test/new.png", artStyle: "classical", createdAt: 9 }];
     await openVerse("john", "1", "6");
@@ -504,6 +538,10 @@ describe("an unpainted verse", () => {
     expect(paintRequests).toHaveLength(1);
     expect(pictureArea()?.querySelector('[role="status"]')?.textContent).toBe("The price changed. About 3 credits · at most 6.");
     expect(pictureArea()?.textContent).not.toContain("Quote stale");
+    // Taking time to read the new price must not replace the offer before the click.
+    await settle();
+    expect(quoteRequests).toHaveLength(1);
+    expect(pictureArea()?.querySelector('[role="status"]')?.textContent).toContain("About 3 credits · at most 6.");
     await act(async () => { button("Paint at this price")!.click(); });
     await flush();
     expect(paintRequests).toHaveLength(2);
@@ -554,6 +592,20 @@ describe("an unpainted verse", () => {
     // It paints from the next page on, not the verse on screen.
     await settle();
     expect(paintRequests).toHaveLength(0);
+  });
+
+  it("never paints automatically when the catalog disables a model without an explanation", async () => {
+    autoGenerate = true;
+    session = { ...session, credits: 100 };
+    const service = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((url, init) => url === "/api/image-models"
+      ? Promise.resolve(json({ models: [{ id: DEFAULT_IMAGE_MODEL, availability: "unavailable", unavailableReason: "", creditsCost: null }] }))
+      : service(url, init));
+    await openVerse("john", "1", "6");
+    await settle();
+    expect(paintRequests).toHaveLength(0);
+    expect(quoteRequests).toHaveLength(0);
+    expect(pictureArea()?.textContent).toContain("Image pricing is unavailable");
   });
 
   it("when on, paints an unpainted verse once, as automatic, only when the balance covers the full estimate", async () => {
@@ -710,11 +762,49 @@ describe("turning the page", () => {
 });
 
 describe("the next spread", () => {
+  it("gives the opening painting the connection before fetching the next one", async () => {
+    connected = false;
+    const page = await VersePage({ params: Promise.resolve({ book: "genesis", chapter: "1", verse: "1" }) });
+    const html = renderToStaticMarkup(page);
+    expect(html).toContain('src="/paintings/genesis-1-1.webp"');
+    expect(html).not.toContain("genesis-1-2.webp");
+    const ready = vi.spyOn(document, "readyState", "get").mockReturnValue("interactive");
+    await openVerse("genesis", "1", "1");
+    const ahead = () => document.querySelector('link[rel="preload"][href="/paintings/genesis-1-2.webp"]');
+    expect(ahead()).toBeNull();
+    ready.mockReturnValue("complete");
+    act(() => { window.dispatchEvent(new Event("load")); });
+    expect(ahead()).not.toBeNull();
+  });
+
+  it("preloads the next bundled painting across a chapter and skips an unpainted destination", async () => {
+    connected = false;
+    await openVerse("genesis", "1", "31");
+    const ahead = () => document.querySelector('link[rel="preload"][as="image"][fetchpriority="low"]');
+    expect(ahead()?.getAttribute("href")).toBe("/paintings/genesis-2-1.webp");
+    await openVerse("genesis", "2", "1");
+    expect(ahead()).toBeNull();
+    expect(container.querySelector('img[alt="Picture of Genesis 2:1"]')?.getAttribute("src")).toBe("/paintings/genesis-2-1.webp");
+  });
+
+  it("shows and preloads chapter pictures while the individual reads are pending", async () => {
+    savedPictures = [
+      { id: "john-1-6:a", imageUrl: "https://img.test/six.png", artStyle: "classical", createdAt: 1 },
+      { id: "john-1-7:a", imageUrl: "https://img.test/seven.png", artStyle: "classical", createdAt: 1 },
+    ];
+    vi.mocked(useQuery).mockImplementation(((query: FunctionReference<"query">, args: unknown) =>
+      args === "skip" || getFunctionName(query) === "verseImages:getSpreadPicture"
+        ? undefined : answerPictureRead(savedPictures, query, args)) as typeof useQuery);
+    await openVerse("john", "1", "6");
+    expect(container.querySelector('img[alt="Picture of John 1:6"]')?.getAttribute("src")).toBe("https://img.test/six.png");
+    expect(document.head.querySelector('link[rel="preload"][href="https://img.test/seven.png"]')).not.toBeNull();
+  });
+
   it("is fetched ahead, picture included, so turning the page is immediate", async () => {
     savedPictures = [
       { id: "john-1-9:a", imageUrl: "https://img.test/9.png", artStyle: "classical", createdAt: 1 },
       { id: "john-1-10:old", imageUrl: "https://img.test/10-old.png", artStyle: "classical", createdAt: 1 },
-      { id: "john-1-10:new", imageUrl: "https://img.test/10-new.png", artStyle: "classical", createdAt: 2 },
+      { id: "john-1-10:new", imageUrl: "https://img.test/10-new.png", thumbnailUrl: "https://img.test/10-small.webp", artStyle: "classical", createdAt: 2 },
     ];
     await openVerse("john", "1", "9");
 
@@ -722,6 +812,7 @@ describe("the next spread", () => {
     const preloads = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="image"]')].map((link) => link.href);
     expect(preloads).toContain("https://img.test/10-new.png");
     expect(preloads).not.toContain("https://img.test/10-old.png");
+    expect(preloads).not.toContain("https://img.test/10-small.webp");
   });
 });
 
@@ -1093,6 +1184,19 @@ describe("the corner menu", () => {
     expect(cornerName().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("reports the picture already on screen while its individual lookup is pending", async () => {
+    savedPictures = [{ id: "john-1-5:watercolor", imageUrl: "https://img.test/watercolor.png", artStyle: "watercolor", createdAt: 2 }];
+    vi.mocked(useQuery).mockImplementation(((query: FunctionReference<"query">, args: unknown) =>
+      args === "skip" || getFunctionName(query) === "verseImages:getSpreadPicture"
+        ? undefined : answerPictureRead(savedPictures, query, args)) as typeof useQuery);
+    await openVerse("john", "1", "5");
+    expect(container.querySelector('img[alt="Picture of John 1:5"]')?.getAttribute("src")).toBe("https://img.test/watercolor.png");
+    const menu = openMenu()!;
+    act(() => { [...menu.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Send feedback")!.click(); });
+    await act(async () => vi.dynamicImportSettled());
+    expect(container.querySelector('[role="dialog"][aria-label="Send feedback"]')?.textContent).toContain("watercolor");
+  });
+
   it("attaches a picture shown from another art style, as the spread shows it", async () => {
     savedPictures = [{ id: "john-1-5:watercolor", imageUrl: "https://img.test/watercolor.png", artStyle: "watercolor", createdAt: 2 }];
     const fetch = vi.fn(async (url: string) => {
@@ -1104,6 +1208,7 @@ describe("the corner menu", () => {
     expect(container.querySelector('img[alt="Picture of John 1:5"]')?.getAttribute("src")).toBe("https://img.test/watercolor.png");
     const menu = openMenu()!;
     act(() => { [...menu.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Send feedback")!.click(); });
+    await act(async () => vi.dynamicImportSettled());
     const form = container.querySelector<HTMLElement>('[role="dialog"][aria-label="Send feedback"]')!;
     const message = form.querySelector<HTMLTextAreaElement>('textarea[aria-label="Feedback message"]')!;
     act(() => {
@@ -1125,6 +1230,7 @@ describe("the corner menu", () => {
     await openVerse("john", "1", "5");
     const menu = openMenu()!;
     act(() => { [...menu.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Send feedback")!.click(); });
+    await act(async () => vi.dynamicImportSettled());
 
     const form = container.querySelector<HTMLElement>('[role="dialog"][aria-label="Send feedback"]')!;
     expect(form).not.toBeNull();
@@ -1178,9 +1284,10 @@ describe("accessibility", () => {
     return [...controls].filter((control) => !control.closest('[aria-hidden="true"]') && !accessibleName(control)).map((control) => control.outerHTML.slice(0, 120));
   }
 
-  function clickNamed(name: string) {
+  async function clickNamed(name: string) {
     const control = within(container.querySelector<HTMLElement>(`button[aria-label^="${name}"]`)) as HTMLElement;
     act(() => { control.focus(); control.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     return control;
   }
 
@@ -1196,8 +1303,7 @@ describe("accessibility", () => {
     expect(unnamedControls()).toEqual([]);
 
     for (const opener of ["Picture menu", "Visibible menu", "Look", "Show the whole picture"]) {
-      const control = clickNamed(opener);
-      await act(async () => {});
+      const control = await clickNamed(opener);
       expect(unnamedControls(), opener).toEqual([]);
       pressKey("Escape", document.activeElement!);
       await act(async () => {});
@@ -1214,7 +1320,7 @@ describe("accessibility", () => {
   it("gives the picture menu and the corner menu a visible close button that returns focus to their opener", async () => {
     await openVerse("john", "1", "5");
     for (const [opener, close] of [["Picture menu", "Close picture menu"], ["Visibible menu", "Close menu"]]) {
-      const control = clickNamed(opener);
+      const control = await clickNamed(opener);
       const dialog = within(container.querySelector('[role="dialog"]'));
       const closeButton = [...dialog.querySelectorAll("button")].find((button) => accessibleName(button) === close);
       expect(closeButton, close).toBeDefined();

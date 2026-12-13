@@ -1,13 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import VersePage, { generateMetadata } from "../[book]/[chapter]/[verse]/page";
+import renderVerse, { loadVerse } from "./verse-fixture";
 import { clearBibleApiCache, type Translation } from "@/lib/bible-api";
 import { Spread } from "@/components/spread/spread";
 
 let translation: Translation = "web";
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => translation }));
+const VersePage = (request: Parameters<typeof renderVerse>[0]) => renderVerse(request, translation);
+const generateMetadata = (request: Parameters<typeof loadVerse>[0]) => loadVerse(request, translation);
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  usePathname: () => "/",
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/components/verse-analytics", () => ({ VerseAnalytics: () => null }));
@@ -55,14 +58,27 @@ describe("canonical reader failures", () => {
     }
     expect(fetch).not.toHaveBeenCalled();
   });
-  it("keeps cross-book navigation without fetching the neighbouring book", async () => {
+  it("keeps cross-book navigation without fetching the neighbouring book for a network translation", async () => {
+    translation = "kjv";
     const fetch = vi.fn(async () => Response.json({
-      translation: { identifier: "web", name: "World English Bible" },
+      translation: { identifier: "kjv", name: "King James Version" },
       verses: [{ book_id: "EXO", book: "Exodus", chapter: 1, verse: 1, text: "These are the names." }],
     }));
     vi.stubGlobal("fetch", fetch);
     renderToStaticMarkup(await VersePage(params("exodus")));
     expect(vi.mocked(Spread).mock.calls[0][0]).toMatchObject({ prevUrl: "/genesis/50/26", nextUrl: "/exodus/1/2" });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("reads the WEB chapter and its manuscript notes without contacting a service", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  renderToStaticMarkup(await VersePage(params("luke", "17", "36")));
+  await generateMetadata(params("luke", "17", "36"));
+  expect(fetch).not.toHaveBeenCalled();
+  expect(vi.mocked(Spread).mock.calls[0][0]).toMatchObject({
+    chapterText: expect.arrayContaining([expect.objectContaining({ verse: 35, text: expect.stringMatching(/grinding/i) })]),
+    sourceNote: expect.objectContaining({ source: "https://ebible.org/eng-web/LUK17.htm#FN1" }),
   });
 });

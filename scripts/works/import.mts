@@ -1,4 +1,4 @@
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -36,7 +36,14 @@ for (const [sourceId, importer] of Object.entries({ web: importWeb, holmes: impo
   if (!values.check) {
     const directory = path.join(root, "works", work.id);
     await mkdir(directory, { recursive: true });
-    await writeFile(path.join(directory, "work.json"), json);
+    // Readers may be serving this edition during a build. Publish only a complete file.
+    const temporary = path.join(directory, `.work-${process.pid}.tmp`);
+    try {
+      await writeFile(temporary, json);
+      await rename(temporary, path.join(directory, "work.json"));
+    } finally {
+      await rm(temporary, { force: true });
+    }
   }
   console.log(`${values.check ? "Validated" : "Imported"} ${work.id}: ${reader.units.length} units; work sha256 ${sha256(json)}`);
 }

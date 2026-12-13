@@ -1,0 +1,626 @@
+{
+  "conditions": "Local standalone production builds in Ardia. Cold cache per visit, warm servers. 390x844, touch, reduced motion, 4x CPU, 100 ms latency, 200000 B/s down, 93750 B/s up. See ../V3-cold.md.",
+  "units": "Milliseconds from navigation, except turn is elapsed from arrow to the next frame with the destination. cls is dimensionless. html and total are encoded body bytes. dom is DOMContentLoaded end.",
+  "visits": [
+    {
+      "build": "before",
+      "route": "/genesis/1/1",
+      "fcp": 1172,
+      "lcp": 2996,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 109,
+      "dom": 2104,
+      "load": 2967,
+      "turn": 122,
+      "html": 6343,
+      "total": 494275,
+      "css": {
+        "start": 234,
+        "end": 873,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 239,
+        "end": 2942,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 240,
+        "end": 2448,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "before",
+      "route": "/john/1/5",
+      "fcp": 1252,
+      "lcp": 1308,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 175,
+      "dom": 2021,
+      "load": 2028,
+      "turn": 122,
+      "html": 10321,
+      "total": 249659,
+      "css": {
+        "start": 479,
+        "end": 990,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "after",
+      "route": "/genesis/1/1",
+      "fcp": 1576,
+      "lcp": 3196,
+      "element": "IMG",
+      "cls": 0,
+      "ttfb": 137,
+      "dom": 2658,
+      "load": 3148,
+      "turn": 125,
+      "html": 6331,
+      "total": 494309,
+      "css": {
+        "start": 634,
+        "end": 1359,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 721,
+        "end": 3127,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 3146,
+        "end": 4349,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "after",
+      "route": "/john/1/5",
+      "fcp": 992,
+      "lcp": 992,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 154,
+      "dom": 1929,
+      "load": 1939,
+      "turn": 140,
+      "html": 10324,
+      "total": 249708,
+      "css": {
+        "start": 303,
+        "end": 726,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "after",
+      "route": "/genesis/1/1",
+      "fcp": 1064,
+      "lcp": 2784,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 152,
+      "dom": 2403,
+      "load": 2741,
+      "turn": 117,
+      "html": 6331,
+      "total": 494309,
+      "css": {
+        "start": 310,
+        "end": 810,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 391,
+        "end": 2731,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 2741,
+        "end": 3233,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "after",
+      "route": "/john/1/5",
+      "fcp": 1292,
+      "lcp": 1292,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 104,
+      "dom": 2016,
+      "load": 2022,
+      "turn": 143,
+      "html": 10324,
+      "total": 249708,
+      "css": {
+        "start": 350,
+        "end": 1041,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "before",
+      "route": "/genesis/1/1",
+      "fcp": 1252,
+      "lcp": 3124,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 108,
+      "dom": 2267,
+      "load": 3093,
+      "turn": 141,
+      "html": 6343,
+      "total": 494275,
+      "css": {
+        "start": 299,
+        "end": 1025,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 303,
+        "end": 3088,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 303,
+        "end": 2630,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "before",
+      "route": "/john/1/5",
+      "fcp": 1168,
+      "lcp": 1168,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 106,
+      "dom": 1956,
+      "load": 1964,
+      "turn": 179,
+      "html": 10321,
+      "total": 249659,
+      "css": {
+        "start": 371,
+        "end": 807,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "before",
+      "route": "/genesis/1/1",
+      "fcp": 1208,
+      "lcp": 3124,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 124,
+      "dom": 2369,
+      "load": 3087,
+      "turn": 149,
+      "html": 6343,
+      "total": 494275,
+      "css": {
+        "start": 356,
+        "end": 928,
+        "bytes": 18357
+      },
+      "next": {
+        "start": 360,
+        "end": 2570,
+        "bytes": 66934
+      },
+      "first": {
+        "start": 360,
+        "end": 3058,
+        "bytes": 184132
+      }
+    },
+    {
+      "build": "before",
+      "route": "/john/1/5",
+      "fcp": 1396,
+      "lcp": 1396,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 124,
+      "dom": 2293,
+      "load": 2301,
+      "turn": 133,
+      "html": 10321,
+      "total": 249659,
+      "css": {
+        "start": 516,
+        "end": 1180,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "after",
+      "route": "/genesis/1/1",
+      "fcp": 680,
+      "lcp": 2616,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 126,
+      "dom": 2136,
+      "load": 2583,
+      "turn": 89,
+      "html": 6331,
+      "total": 494309,
+      "css": {
+        "start": 233,
+        "end": 447,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 343,
+        "end": 2576,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 2582,
+        "end": 3050,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "after",
+      "route": "/john/1/5",
+      "fcp": 872,
+      "lcp": 872,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 126,
+      "dom": 1861,
+      "load": 1868,
+      "turn": 93,
+      "html": 10324,
+      "total": 249708,
+      "css": {
+        "start": 232,
+        "end": 582,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "after",
+      "route": "/genesis/1/1",
+      "fcp": 712,
+      "lcp": 2584,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 105,
+      "dom": 2041,
+      "load": 2554,
+      "turn": 71,
+      "html": 6331,
+      "total": 494309,
+      "css": {
+        "start": 211,
+        "end": 574,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 269,
+        "end": 2547,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 2553,
+        "end": 3019,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "after",
+      "route": "/john/1/5",
+      "fcp": 752,
+      "lcp": 752,
+      "element": "P",
+      "cls": 0.00025157405832845954,
+      "ttfb": 103,
+      "dom": 1763,
+      "load": 1768,
+      "turn": 88,
+      "html": 10324,
+      "total": 249708,
+      "css": {
+        "start": 199,
+        "end": 586,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "before",
+      "route": "/genesis/1/1",
+      "fcp": 984,
+      "lcp": 2984,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 105,
+      "dom": 2075,
+      "load": 2948,
+      "turn": 73,
+      "html": 6343,
+      "total": 494275,
+      "css": {
+        "start": 266,
+        "end": 839,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 268,
+        "end": 2946,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 269,
+        "end": 2481,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "before",
+      "route": "/john/1/5",
+      "fcp": 1004,
+      "lcp": 1004,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 103,
+      "dom": 1686,
+      "load": 1692,
+      "turn": 97,
+      "html": 10321,
+      "total": 249659,
+      "css": {
+        "start": 245,
+        "end": 773,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "before",
+      "route": "/genesis/1/1",
+      "fcp": 1028,
+      "lcp": 2988,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 104,
+      "dom": 2033,
+      "load": 2948,
+      "turn": 76,
+      "html": 6343,
+      "total": 494275,
+      "css": {
+        "start": 262,
+        "end": 875,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 265,
+        "end": 2946,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 265,
+        "end": 2481,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "before",
+      "route": "/john/1/5",
+      "fcp": 928,
+      "lcp": 928,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 103,
+      "dom": 1672,
+      "load": 1678,
+      "turn": 78,
+      "html": 10321,
+      "total": 249659,
+      "css": {
+        "start": 236,
+        "end": 767,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "after",
+      "route": "/genesis/1/1",
+      "fcp": 744,
+      "lcp": 2576,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 103,
+      "dom": 2016,
+      "load": 2542,
+      "turn": 73,
+      "html": 6331,
+      "total": 494309,
+      "css": {
+        "start": 193,
+        "end": 616,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 246,
+        "end": 2535,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 2541,
+        "end": 3000,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "after",
+      "route": "/john/1/5",
+      "fcp": 800,
+      "lcp": 800,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 104,
+      "dom": 1737,
+      "load": 1743,
+      "turn": 84,
+      "html": 10324,
+      "total": 249708,
+      "css": {
+        "start": 203,
+        "end": 627,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "after",
+      "route": "/genesis/1/1",
+      "fcp": 724,
+      "lcp": 2548,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 103,
+      "dom": 2018,
+      "load": 2530,
+      "turn": 91,
+      "html": 6331,
+      "total": 494309,
+      "css": {
+        "start": 188,
+        "end": 582,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 235,
+        "end": 2523,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 2530,
+        "end": 2997,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "after",
+      "route": "/john/1/5",
+      "fcp": 680,
+      "lcp": 680,
+      "element": "P",
+      "cls": 0.0025452727829183824,
+      "ttfb": 110,
+      "dom": 1828,
+      "load": 1834,
+      "turn": 75,
+      "html": 10324,
+      "total": 249708,
+      "css": {
+        "start": 214,
+        "end": 488,
+        "bytes": 18357
+      }
+    },
+    {
+      "build": "before",
+      "route": "/genesis/1/1",
+      "fcp": 1064,
+      "lcp": 2988,
+      "element": "IMG",
+      "cls": 0.0003786554348461098,
+      "ttfb": 103,
+      "dom": 2056,
+      "load": 2946,
+      "turn": 80,
+      "html": 6343,
+      "total": 494275,
+      "css": {
+        "start": 264,
+        "end": 882,
+        "bytes": 18357
+      },
+      "first": {
+        "start": 266,
+        "end": 2944,
+        "bytes": 184132
+      },
+      "next": {
+        "start": 266,
+        "end": 2480,
+        "bytes": 66934
+      }
+    },
+    {
+      "build": "before",
+      "route": "/john/1/5",
+      "fcp": 964,
+      "lcp": 964,
+      "element": "P",
+      "cls": 0,
+      "ttfb": 103,
+      "dom": 1741,
+      "load": 1747,
+      "turn": 102,
+      "html": 10321,
+      "total": 249659,
+      "css": {
+        "start": 252,
+        "end": 781,
+        "bytes": 18357
+      }
+    }
+  ],
+  "immediate": [
+    {
+      "build": "before",
+      "load": 2929,
+      "turn": 88
+    },
+    {
+      "build": "after",
+      "load": 2585,
+      "turn": 348
+    },
+    {
+      "build": "after",
+      "load": 3837,
+      "turn": 79
+    },
+    {
+      "build": "before",
+      "load": 2968,
+      "turn": 85
+    }
+  ],
+  "reading": [
+    {
+      "build": "before",
+      "load": 3022,
+      "turn": 87
+    },
+    {
+      "build": "after",
+      "load": 2571,
+      "turn": 81
+    },
+    {
+      "build": "after",
+      "load": 3371,
+      "turn": 79
+    },
+    {
+      "build": "before",
+      "load": 2929,
+      "turn": 80
+    }
+  ]
+}

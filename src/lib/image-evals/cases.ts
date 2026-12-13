@@ -1,15 +1,13 @@
-/**
- * Image evaluation cases (#98, S10): a committed, fixed set of verses with their settings and the
- * visual behaviour a reviewer expects, so baseline and candidate runs compare the same inputs.
- */
+// Image evaluation cases (#98, S10): a committed, fixed set of verses with their settings and the visual behaviour a reviewer
+// expects, so baseline and candidate runs compare the same inputs.
 import { z } from "zod";
 import { DEFAULT_ASPECT_RATIO, DEFAULT_IMAGE_MODEL, DEFAULT_RESOLUTION, isValidAspectRatio, isValidResolution } from "../image-models";
 
 export const EVAL_GENRES = ["narrative", "poetry", "prophecy", "genealogy", "symbolic", "difficult", "law", "epistle", "parable", "dialogue"] as const;
 export type EvalGenre = (typeof EVAL_GENRES)[number];
-/** An arm renders the cases in one art style through the generic engine (#181). The legacy direct and planner arms went with the legacy engine (#184). */
+// An arm renders the cases in one art style through the generic engine (#181). The legacy direct and planner arms went with
+// the legacy engine (#184).
 export type EvalArm = `generic:${string}`;
-
 const settingsSchema = z.object({
   model: z.string().min(1).optional(),
   aspectRatio: z.string().refine(isValidAspectRatio, "Unsupported aspect ratio").optional(),
@@ -19,36 +17,25 @@ const settingsSchema = z.object({
 
 const caseSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Case ids are kebab-case"),
-  reference: z.string().min(1),
-  genre: z.enum(EVAL_GENRES),
+  reference: z.string().min(1), genre: z.enum(EVAL_GENRES),
   /** What a reviewer should see; it is scored, never sent to a model. */
-  expected: z.string().min(1),
-  settings: settingsSchema.optional(),
-  style: z.string().optional(),
+  expected: z.string().min(1), settings: settingsSchema.optional(), style: z.string().optional(),
   tags: z.array(z.string()).optional(),
-  /** The work the generic engine renders from; Bible verses resolve their unit from the reference. */
   work: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
-  /** The unit (verse or paragraph) id for the generic engine; derived from the reference when omitted. */
   unitId: z.string().optional(),
   /** Restrict the generic arms this case runs in; every requested style otherwise. */
   styles: z.array(z.string()).optional(),
   /** Used to tune the engine before the regression suite (ADR 0011), so never in its holdout. */
-  tuned: z.boolean().optional(),
-  /** The suite tiers this case takes part in; both when omitted. */
-  tiers: z.array(z.enum(["text", "image"])).min(1).optional(),
-  /** The seeded draw that picked this case (a draw label in evals/images/suite.json). */
+  tuned: z.boolean().optional(), tiers: z.array(z.enum(["text", "image"])).min(1).optional(),
   drawn: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
 }).strict();
 
 export const evalCaseFileSchema = z.object({
-  schemaVersion: z.literal(1),
-  defaults: settingsSchema.optional(),
-  cases: z.array(caseSchema).min(1),
+  schemaVersion: z.literal(1), defaults: settingsSchema.optional(), cases: z.array(caseSchema).min(1),
 }).strict();
 
 export type EvalCase = z.infer<typeof caseSchema> & { resolvedSettings: { model: string; aspectRatio: string; resolution: string; translation: string } };
 
-/** Parse the fixture, apply defaults and refuse duplicate ids. */
 export function loadEvalCases(input: unknown): EvalCase[] {
   const file = evalCaseFileSchema.parse(input);
   const seen = new Set<string>();
@@ -82,7 +69,6 @@ export function describeCoverage(cases: readonly EvalCase[]) {
 export const toUnitId = (reference: string) => reference.toLowerCase().replace(/:/g, "-").replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
 export const caseWork = (c: EvalCase) => c.work ?? "bible-web";
 export const caseUnitId = (c: EvalCase) => c.unitId ?? toUnitId(c.reference);
-/** The arms a case takes part in: those whose style the case allows. */
 export function armsFor(c: EvalCase, arms: readonly EvalArm[]): EvalArm[] {
   return arms.filter((arm) => !c.styles || c.styles.includes(arm.slice("generic:".length)));
 }

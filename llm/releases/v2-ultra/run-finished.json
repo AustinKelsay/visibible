@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-11T23:18:34.657Z",
+  "measuredUsd": 0.1018305,
+  "uncertainUsd": 0,
+  "counts": {
+    "text": 0,
+    "image": 2,
+    "check": 0
+  },
+  "blocked": null,
+  "outcomes": {
+    "image": 2
+  },
+  "imageMs": {
+    "median": 17338,
+    "p90": 17338
+  },
+  "productionMutations": 0
+}

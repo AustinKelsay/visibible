@@ -120,7 +120,7 @@ vi.mock("@/lib/chat-models", () => ({
 }));
 vi.mock("@/lib/scripture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scripture")>()),
-  getChapter: vi.fn(async () => ({
+  readChapter: vi.fn(async () => ({
     bookId: "JHN", bookName: "John", chapter: 1, translationId: "web", translationName: "World English Bible",
     verses: [1, 2, 3, 4, 5, 6].map((verse) => ({ bookId: "JHN", bookName: "John", chapter: 1, verse, text: `Verse ${verse}.` })),
   })),

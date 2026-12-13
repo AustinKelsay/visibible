@@ -5,10 +5,10 @@
  * by function name. The rows stand in for bulkGenerationVerses, claim fence included.
  */
 import { getFunctionName } from "convex/server";
-import { act, useEffect, useSyncExternalStore } from "react";
+import { act, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { BulkGenerationProvider, useBulkGeneration } from "@/context/bulk-generation-context";
+import { mountBulk, type Controls } from "./mount-bulk";
 import { BULK_PAUSES } from "@/lib/bulk-pause";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -51,12 +51,7 @@ function publish(patch: Partial<Job> = {}) {
   subscribers.forEach((listener) => listener());
 }
 
-let bulk: ReturnType<typeof useBulkGeneration>;
-function Probe() {
-  const value = useBulkGeneration();
-  useEffect(() => { bulk = value; });
-  return null;
-}
+let bulk: Controls;
 type Row = { verseId: string; reference: string; order: number; status: string; claim: number };
 let rows: Row[];
 let root: Root;
@@ -114,7 +109,7 @@ beforeEach(async () => {
     }
   });
   root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
 });
 
 afterEach(async () => {
@@ -219,7 +214,7 @@ it("shows the same action status and message after reloading a paused job", asyn
   await act(async () => root.unmount());
   await act(async () => publish({ status: "paused", pausedReason: "engine_unavailable" }));
   root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   expect({ status: bulk.state.status, message: bulk.state.errorMessage }).toEqual(live);
 });
 

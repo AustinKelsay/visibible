@@ -1,8 +1,5 @@
-/**
- * Moments for prose works (#169, spec #165 §1): the model proposes runs of 100–400 words inside
- * each section; code checks tiling and splits anything over about 600 words at paragraph
- * boundaries. Unit-mode works (the Bible) need no call: every unit is its own moment.
- */
+// Moments for prose works (#169, spec #165 §1): the model proposes runs of 100–400 words inside each section; code checks
+// tiling and splits anything over about 600 words at paragraph boundaries.
 import type { ReferenceUnit, WorkReader } from "../work-input";
 import type { MergedSection } from "./merge";
 import { MOMENTS_SYSTEM, momentsOutputSchema } from "./prompts";
@@ -11,14 +8,10 @@ import { localUnitId } from "./division";
 
 export const MOMENT_SPLIT_WORDS = 600;
 export const MAX_MOMENT_ATTEMPTS = 3;
-
 export type MomentRange = { firstUnitId: string; lastUnitId: string; sectionId: string; summary: string | null; words: number };
 
-function words(text: string) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
+function words(text: string) { return text.trim().split(/\s+/).filter(Boolean).length; }
 
-/** Split a run of units into pieces under the word cap, cutting at paragraph boundaries. */
 export function splitLongRun(units: readonly ReferenceUnit[], maxWords = MOMENT_SPLIT_WORDS): ReferenceUnit[][] {
   const total = units.reduce((n, u) => n + words(u.text), 0);
   if (total <= maxWords || units.length < 2) return [units.slice()];
@@ -43,8 +36,7 @@ export function splitLongRun(units: readonly ReferenceUnit[], maxWords = MOMENT_
 
 export function validateMoments(
   proposed: Array<{ section_start: string; start: string; end: string; summary: string }>,
-  units: readonly ReferenceUnit[],
-  sections: MergedSection[],
+  units: readonly ReferenceUnit[], sections: MergedSection[],
 ): { moments: MomentRange[]; problems: string[] } {
   const problems: string[] = [];
   const byLocal = new Map(units.map((u, i) => [localUnitId(u), i]));
@@ -75,9 +67,7 @@ export function validateMoments(
 export async function readMoments(options: {
   work: WorkReader;
   division: { id: string; label: string; units: readonly ReferenceUnit[] };
-  sections: MergedSection[];
-  model: TextModel;
-  maxAttempts?: number;
+  sections: MergedSection[]; model: TextModel; maxAttempts?: number;
   beforeCall?: (request: { system: string; user: string; expectedCompletionTokens: number }) => Promise<void>;
 }): Promise<{ moments: MomentRange[]; attempts: number }> {
   const { work, division } = options;
@@ -103,7 +93,6 @@ export async function readMoments(options: {
   throw new Error(`Moments for ${division.id} could not be read in ${maxAttempts} attempts: ${lastProblems.join("; ")}`);
 }
 
-/** Unit-mode works: one moment per unit, no model call. */
 export function unitMoments(units: readonly ReferenceUnit[], sections: MergedSection[]): MomentRange[] {
   const byId = new Map(units.map((u, i) => [u.id, i]));
   return units.map((u) => {

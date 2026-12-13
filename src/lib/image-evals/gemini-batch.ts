@@ -1,7 +1,5 @@
-/**
- * Gemini Developer API Batch client (`batchGenerateContent` + Files API) for offline-paced evaluation runs at 50% of
- * standard token rates, using the exact same model, prompts, 1K resolution and reference attachments as live runs.
- */
+// Gemini Developer API Batch client (`batchGenerateContent` + Files API) for offline-paced evaluation runs at 50% of standard
+// token rates, using the exact same model, prompts, 1K resolution and reference attachments as live runs.
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
@@ -10,58 +8,38 @@ import { geminiModelId } from "./adapters";
 import { GEMINI_BATCH_DISCOUNT, geminiUsageUsd, type ModelPricing } from "./suite-run";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
-
 export const GEMINI_FILES_UPLOAD_URL = "https://generativelanguage.googleapis.com/upload/v1beta/files";
-
 export const geminiBatchUrl = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModelId(model))}:batchGenerateContent`;
-
 export const geminiResourceUrl = (resourceName: string) =>
   `https://generativelanguage.googleapis.com/v1beta/${resourceName.replace(/^\/+/, "")}`;
-
 export const geminiFileDownloadUrl = (fileName: string) =>
   `https://generativelanguage.googleapis.com/download/v1beta/${fileName.replace(/^\/+/, "")}:download?alt=media`;
-
 export const GEMINI_SAFETY_REASONS = /^(SAFETY|IMAGE_SAFETY|PROHIBITED_CONTENT|IMAGE_PROHIBITED_CONTENT|RECITATION|BLOCKLIST|OTHER)$/i;
-
 const TERMINAL_STATES = new Set([
-  "BATCH_STATE_SUCCEEDED", "BATCH_STATE_FAILED", "BATCH_STATE_CANCELLED", "BATCH_STATE_EXPIRED",
-  "JOB_STATE_SUCCEEDED", "JOB_STATE_FAILED", "JOB_STATE_CANCELLED", "JOB_STATE_EXPIRED",
+  "BATCH_STATE_SUCCEEDED", "BATCH_STATE_FAILED", "BATCH_STATE_CANCELLED", "BATCH_STATE_EXPIRED", "JOB_STATE_SUCCEEDED", "JOB_STATE_FAILED", "JOB_STATE_CANCELLED", "JOB_STATE_EXPIRED",
 ]);
-
 export const isGeminiBatchSucceeded = (state: string) => state === "BATCH_STATE_SUCCEEDED" || state === "JOB_STATE_SUCCEEDED";
 
-/** Default per-image input tokens at Gemini 3's standard media resolution, plus generous reasoning allowance for batch budgeting. */
+// Default per-image input tokens at Gemini 3's standard media resolution, plus generous reasoning allowance for batch
+// budgeting.
 const BATCH_INPUT_IMAGE_TOKENS = 1120;
 const BATCH_THOUGHT_TOKEN_ALLOWANCE = 2500;
-
-export interface GeminiUploadedFile {
-  name: string;
-  uri: string;
-}
-
+export interface GeminiUploadedFile { name: string; uri: string; }
 export type GeminiBatchReference =
-  | { kind: "file"; mimeType: string; fileUri: string }
-  | { kind: "inline"; mimeType: string; bytes: Uint8Array };
+  { kind: "file"; mimeType: string; fileUri: string } | { kind: "inline"; mimeType: string; bytes: Uint8Array };
 
 /** Upload bytes once via the Gemini Files resumable upload protocol and return its `{ name, uri }`. */
 export async function uploadGeminiFile(options: {
-  apiKey: string;
-  bytes: Uint8Array;
-  mimeType: string;
-  displayName: string;
-  fetch?: FetchLike;
+  apiKey: string; bytes: Uint8Array; mimeType: string; displayName: string; fetch?: FetchLike;
 }): Promise<GeminiUploadedFile> {
   const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
   const start = await fetchImpl(GEMINI_FILES_UPLOAD_URL, {
     method: "POST",
     headers: {
-      "x-goog-api-key": options.apiKey,
-      "X-Goog-Upload-Protocol": "resumable",
-      "X-Goog-Upload-Command": "start",
+      "x-goog-api-key": options.apiKey, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start",
       "X-Goog-Upload-Header-Content-Length": String(options.bytes.byteLength),
-      "X-Goog-Upload-Header-Content-Type": options.mimeType,
-      "Content-Type": "application/json",
+      "X-Goog-Upload-Header-Content-Type": options.mimeType, "Content-Type": "application/json",
     },
     body: JSON.stringify({ file: { display_name: options.displayName } }),
   });
@@ -71,13 +49,10 @@ export async function uploadGeminiFile(options: {
   }
   const uploadUrl = start.headers.get("x-goog-upload-url");
   if (!uploadUrl) throw new Error("Gemini file upload start returned no x-goog-upload-url header");
-
   const finalize = await fetchImpl(uploadUrl, {
     method: "POST",
     headers: {
-      "Content-Length": String(options.bytes.byteLength),
-      "X-Goog-Upload-Offset": "0",
-      "X-Goog-Upload-Command": "upload, finalize",
+      "Content-Length": String(options.bytes.byteLength), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize",
     },
     body: Buffer.from(options.bytes),
   });
@@ -86,8 +61,6 @@ export async function uploadGeminiFile(options: {
   const name = payload.file?.name;
   const uri = payload.file?.uri;
   if (!name || !uri) throw new Error(`Gemini file upload returned no file name/uri: ${JSON.stringify(payload).slice(0, 300)}`);
-
-  // Images and JSONL are usually ACTIVE immediately; poll briefly if PROCESSING.
   let state = payload.file?.state;
   for (let i = 0; state === "PROCESSING" && i < 30; i++) {
     await new Promise((r) => setTimeout(r, 1000));
@@ -99,7 +72,6 @@ export async function uploadGeminiFile(options: {
   return { name, uri };
 }
 
-/** Best-effort delete of a temporary uploaded file once a batch finishes. */
 export async function deleteGeminiFile(options: { apiKey: string; fileName: string; fetch?: FetchLike }): Promise<void> {
   const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
   try {
@@ -109,11 +81,7 @@ export async function deleteGeminiFile(options: { apiKey: string; fileName: stri
 
 /** Build one JSONL entry for `batchGenerateContent` matching live `createGeminiEvalImageProvider` parameters. */
 export function buildGeminiBatchLine(options: {
-  key: string;
-  prompt: string;
-  model: string;
-  aspectRatio: string;
-  resolution: string;
+  key: string; prompt: string; model: string; aspectRatio: string; resolution: string;
   references?: readonly GeminiBatchReference[];
 }): { key: string; request: Record<string, unknown> } {
   const parts: Array<Record<string, unknown>> = [{ text: options.prompt }];
@@ -138,10 +106,7 @@ export function buildGeminiBatchLine(options: {
 
 /** Conservative pre-submission cost estimate (USD at 50% batch rates) for one image job so batches stay under cap. */
 export function geminiBatchJobBoundUsd(options: {
-  promptChars: number;
-  referenceCount: number;
-  outputTokens1K: number;
-  pricing: ModelPricing;
+  promptChars: number; referenceCount: number; outputTokens1K: number; pricing: ModelPricing;
 }): number | null {
   const { promptChars, referenceCount, outputTokens1K, pricing } = options;
   if (pricing.imageOutput === null || !Number.isFinite(outputTokens1K) || outputTokens1K <= 0) return null;
@@ -153,24 +118,14 @@ export function geminiBatchJobBoundUsd(options: {
   return Number.isFinite(usd) && usd >= 0 ? Math.round(usd * 1e9) / 1e9 : null;
 }
 
-/** Submit an asynchronous Gemini batch job referencing an uploaded JSONL file (`files/...`). */
 export async function submitGeminiBatch(options: {
-  apiKey: string;
-  model: string;
-  inputFileName: string;
-  displayName: string;
-  fetch?: FetchLike;
+  apiKey: string; model: string; inputFileName: string; displayName: string; fetch?: FetchLike;
 }): Promise<{ name: string; state: string; raw: Record<string, unknown> }> {
   const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
   const response = await fetchImpl(geminiBatchUrl(options.model), {
     method: "POST",
     headers: { "x-goog-api-key": options.apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      batch: {
-        display_name: options.displayName,
-        input_config: { file_name: options.inputFileName },
-      },
-    }),
+    body: JSON.stringify({ batch: { display_name: options.displayName, input_config: { file_name: options.inputFileName } } }),
   });
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) throw new Error(`Gemini batch submit failed (${response.status}): ${JSON.stringify(payload.error ?? payload).slice(0, 300)}`);
@@ -182,14 +137,9 @@ export async function submitGeminiBatch(options: {
 }
 
 export interface GeminiBatchPollResult {
-  name: string;
-  state: string;
-  responsesFile: string | null;
-  error: unknown;
-  raw: Record<string, unknown>;
+  name: string; state: string; responsesFile: string | null; error: unknown; raw: Record<string, unknown>;
 }
 
-/** Read a batch job's state and output file name from a Gemini LRO / Batch response payload. */
 export function extractGeminiBatchStatus(batchName: string, payload: Record<string, unknown>): GeminiBatchPollResult {
   const meta = (payload.metadata ?? {}) as Record<string, unknown>;
   const resp = (payload.response ?? {}) as Record<string, unknown>;
@@ -205,11 +155,7 @@ export function extractGeminiBatchStatus(batchName: string, payload: Record<stri
 
 /** Poll a submitted Gemini batch job until it reaches a terminal state or times out. */
 export async function pollGeminiBatch(options: {
-  apiKey: string;
-  batchName: string;
-  fetch?: FetchLike;
-  pollIntervalMs?: number;
-  timeoutMs?: number;
+  apiKey: string; batchName: string; fetch?: FetchLike; pollIntervalMs?: number; timeoutMs?: number;
   onPoll?: (status: GeminiBatchPollResult, attempt: number) => void;
 }): Promise<GeminiBatchPollResult> {
   const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
@@ -218,9 +164,7 @@ export async function pollGeminiBatch(options: {
   let attempt = 0;
   while (true) {
     attempt++;
-    const response = await fetchImpl(geminiResourceUrl(options.batchName), {
-      headers: { "x-goog-api-key": options.apiKey },
-    });
+    const response = await fetchImpl(geminiResourceUrl(options.batchName), { headers: { "x-goog-api-key": options.apiKey } });
     const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok) throw new Error(`Gemini batch poll failed (${response.status}): ${JSON.stringify(payload.error ?? payload).slice(0, 300)}`);
     const status = extractGeminiBatchStatus(options.batchName, payload);
@@ -231,31 +175,21 @@ export async function pollGeminiBatch(options: {
   }
 }
 
-/** Download a completed batch's responses JSONL file via the Gemini Files download endpoint. */
 export async function downloadGeminiFile(options: { apiKey: string; fileName: string; fetch?: FetchLike }): Promise<string> {
   const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  const response = await fetchImpl(geminiFileDownloadUrl(options.fileName), {
-    headers: { "x-goog-api-key": options.apiKey },
-  });
+  const response = await fetchImpl(geminiFileDownloadUrl(options.fileName), { headers: { "x-goog-api-key": options.apiKey } });
   const text = await response.text();
   if (!response.ok) throw new Error(`Gemini file download failed (${response.status}): ${text.slice(0, 300)}`);
   return text;
 }
 
-/**
- * Stream a completed batch's responses JSONL file line by line so large image batches (>512 MB with inline
- * base64 images and thought signatures) never exceed V8's maximum string length.
- */
+// Stream a completed batch's responses JSONL file line by line so large image batches (>512 MB with inline base64 images and
+// thought signatures) never exceed V8's maximum string length.
 export async function streamGeminiFileLines(options: {
-  apiKey: string;
-  fileName: string;
-  fetch?: FetchLike;
-  onLine: (line: string) => void | Promise<void>;
+  apiKey: string; fileName: string; fetch?: FetchLike; onLine: (line: string) => void | Promise<void>;
 }): Promise<void> {
   const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  const response = await fetchImpl(geminiFileDownloadUrl(options.fileName), {
-    headers: { "x-goog-api-key": options.apiKey },
-  });
+  const response = await fetchImpl(geminiFileDownloadUrl(options.fileName), { headers: { "x-goog-api-key": options.apiKey } });
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     throw new Error(`Gemini file download failed (${response.status}): ${text.slice(0, 300)}`);
@@ -283,10 +217,7 @@ export type GeminiBatchParsedLine =
 /** Parse one JSONL output line from a Gemini batch responses file and settle its cost at 50% batch rates. */
 export function parseGeminiBatchOutputLine(line: string, pricing?: ModelPricing): GeminiBatchParsedLine {
   const parsed = JSON.parse(line) as {
-    key?: string;
-    metadata?: { key?: string };
-    response?: Record<string, unknown>;
-    status?: { code?: number; message?: string };
+    key?: string; metadata?: { key?: string }; response?: Record<string, unknown>; status?: { code?: number; message?: string };
     error?: { code?: number; message?: string };
   };
   const key = parsed.key ?? parsed.metadata?.key ?? "";
@@ -305,22 +236,17 @@ export function parseGeminiBatchOutputLine(line: string, pricing?: ModelPricing)
     const moderated = GEMINI_SAFETY_REASONS.test(reason);
     const costUsd = moderated ? 0 : (pricing ? geminiUsageUsd(resp, pricing, GEMINI_BATCH_DISCOUNT) : null);
     return {
-      key,
-      ok: false,
-      moderated,
+      key, ok: false, moderated,
       error: moderated ? `flagged: provider content filter (${reason})` : `Gemini batch returned no image (${reason || "empty"})`,
-      costUsd,
-      response: resp,
+      costUsd, response: resp,
     };
   }
   const mimeType = typeof imagePart.inlineData.mimeType === "string" ? imagePart.inlineData.mimeType : "image/jpeg";
   const costUsd = pricing ? geminiUsageUsd(resp, pricing, GEMINI_BATCH_DISCOUNT) : null;
   return {
-    key,
-    ok: true,
+    key, ok: true,
     bytes: Uint8Array.from(Buffer.from(imagePart.inlineData.data, "base64")),
-    mimeType,
-    costUsd,
+    mimeType, costUsd,
     providerRequestId: typeof resp.responseId === "string" ? resp.responseId : null,
     response: resp,
   };

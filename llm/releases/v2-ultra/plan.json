@@ -1,0 +1,57 @@
+{
+  "kind": "lean",
+  "suite": "2026-11-01-suite-v3",
+  "faults": "2026-10-30-faults-v1",
+  "from": "2026-11-10-lean-snapshot",
+  "promptVersion": "2026-11-25-lean-v10",
+  "maxSheets": 4,
+  "image": {
+    "model": "google/gemini-nano-banana-2.1",
+    "aspectRatio": "16:9",
+    "resolution": "1K"
+  },
+  "cases": [
+    {
+      "caseId": "genesis-1-3-light",
+      "work": "bible-web",
+      "unitId": "genesis-1-3",
+      "reference": "Genesis 1:3",
+      "split": "dev",
+      "tiers": [
+        "text",
+        "image"
+      ],
+      "styles": [
+        "classical"
+      ]
+    },
+    {
+      "caseId": "daniel-6-22-lions",
+      "work": "bible-web",
+      "unitId": "daniel-6-22",
+      "reference": "Daniel 6:22",
+      "split": "dev",
+      "tiers": [
+        "text",
+        "image"
+      ],
+      "styles": [
+        "classical"
+      ]
+    }
+  ],
+  "evaluation": {
+    "estimatedUsd": 0.074,
+    "capUsd": 0.85,
+    "reserves": {
+      "text": 0,
+      "image": 0.08,
+      "check": 0
+    },
+    "limits": {
+      "text": 0,
+      "image": 12,
+      "check": 0
+    }
+  }
+}
