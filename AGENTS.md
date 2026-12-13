@@ -40,6 +40,11 @@ Prefer `npm run lint`, `npm run typecheck`, and `npm test` for routine verificat
 **3. Surgical Changes**: Touch only what is necessary. Match existing style.
 **4. Goal-Driven Execution**: Define success via verifiable tests/checks.
 
+## MCP Tools (when available)
+- **Vercel:** Pull failed build logs, runtime logs, and preview deployment status directly when debugging deployments.
+- **Convex:** Inspect dev tables, schema, functions, and data directly (requires `npm run convex:dev`).
+- **Next.js DevTools:** Query live routes and build/runtime errors when `npm run dev` is running.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
