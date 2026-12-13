@@ -1,6 +1,12 @@
 # 12 November 2026: injected install script on `main`
 
-A stolen GitHub credential pushed a credential collector and a `postinstall` hook straight to `main`. Vercel built production from those commits, so the production build environment must be treated as taken. This record separates what was observed from what is still unknown. It was written on 13 November 2026 from the Git history, the GitHub and Vercel deployment records, the production Convex audit log and public relays.
+The November 11–12 `wfx-loot` campaign compromised a GitHub credential and pushed a credential collector and a `postinstall` hook to `main`. A Vercel production build ran the hook, so its build-time secrets were treated as exposed. Known attack paths were contained and clean production releases were verified on 13 November. The 18 November follow-up found no evidence of a repeat in the GitHub activity reviewed.
+
+## How the credential was exposed
+
+The legacy FROSTR website used a classic GitHub personal access token to read public GitHub metadata. Vite embedded the token in browser JavaScript at build time because the frontend read it from a `VITE_` environment variable. The token had GitHub's `public_repo` scope, which allowed code writes in public repositories where the account already had write access, including repositories under the owner's account and FROSTR-ORG.
+
+The token in retained January and April production bundles matched the fingerprint GitHub recorded for 11 workflow-run deletions across seven repositories. This confirms the browser disclosure and abuse of the same credential. Which copy the attacker obtained, when they obtained it and what data they ultimately collected remain unknown.
 
 ## What happened
 
@@ -8,7 +14,8 @@ All times are UTC.
 
 | Time | Event | Source |
 | --- | --- | --- |
-| 11 Nov 12:11 | The first `chore: add ci helper` commit pair appears in another repository of the same account. By 12 Nov 17:48 there are 40 such commits across nine repositories the account can write to. | GitHub commit search |
+| 11 Nov 10:42 | Earliest preserved campaign PR. All 188 identified campaign PRs were later closed without merging. | GitHub PR inventory |
+| 11 Nov 12:11 | First known hook injection. By 12 Nov 17:48 there are 40 injection commits across ten repositories, including Visibible. | GitHub commit search |
 | 12 Nov 17:46:40 | `35f7476a` adds `.ci-dfggim.sh` (1,563 lines) to `main`. | Repository activity |
 | 12 Nov 17:46:42 | `6a24f499` adds `"postinstall": "sh ./.ci-dfggim.sh …"` to `package.json`. | Repository activity |
 | 12 Nov 17:47 | Vercel creates production deployments for both commits. Each build also pushed Convex functions to production with the build's deploy key. | GitHub deployments, Convex audit log |
@@ -22,16 +29,13 @@ All times are UTC.
 | 13 Nov 18:03 | [#418](https://github.com/AustinKelsay/visibible/pull/418) merges: credential reset, wallet recovery, Nostr publishing off by default. | GitHub |
 | 13 Nov 18:09 | Production is deployed from `main` by hand: Vercel at 18:09:01, Convex at 18:09:43. | Vercel, Convex audit log |
 | 13 Nov 21:24 | A ruleset protects `main`; a direct push is refused. | GitHub |
+| 18 Nov | A repository scan finds the known payloads in historical commits but at no scanned branch, tag or open PR tip. All 195 remaining campaign branches are deleted and verified gone. | Repository scan and cleanup receipt |
 
-The four commits carry the account's GitHub no-reply identity, are unsigned, and arrive in pairs two seconds apart, here and in the other repositories. That pattern is an automated client using a user credential with write access, not a browser session.
+The four commits carry the account's GitHub no-reply identity, are unsigned, and arrive in pairs two seconds apart, here and in the other repositories. The pattern is consistent with automated use of a credential with write access.
 
-## What the script does
+## What ran in production
 
-Read as text from history; it was never run for this record. It collects environment variables that look like provider or cloud keys, credential files under the home directory (cloud CLIs, Docker, Kubernetes, `.netrc`, `.npmrc`, Git and `gh` credentials, agent tool folders), cloud metadata tokens, and the repository's files, history and CI artifacts through the GitHub API. It packs them and sends them to a messaging bot. It exits 42 when delivery fails, and the hook passes that code on, which fails the install.
-
-The production build of `6a24f499` finished ready. The hook allows that only when delivery succeeded or the script stopped for another reason, so assume delivery succeeded.
-
-To recognise it elsewhere: commit messages `chore: add ci helper`, `ci: restore` and `ci: cleanup`; a root file named `.ci-<six letters>.sh`; a `postinstall` that runs it; environment names beginning `WF_`; a temporary folder named `.wfx-<pid>`.
+Surviving build logs confirm the injected install hook ran in Visibible's production build. The script collected build environment secrets and attempted to send them out. The logs cannot establish which transfers succeeded.
 
 ## What was exposed
 
@@ -43,30 +47,29 @@ GitHub Actions ran for three of the four commits and none is recorded for the co
 
 ## What was checked afterwards
 
+- All ten old GitHub personal access tokens were revoked, including the abused FROSTR token. Seven repository-capable OAuth grants were revoked.
 - Every exposed value that is still a Vercel production variable was changed after the injected builds: seven on 12 November between 18:22 and 19:03, and the OpenRouter key on 13 November at 16:43. This reads Vercel's change times only; no value was read.
-- The production Convex deploy key is no longer a Vercel variable: the project has none for production, has no Git link, and its build command no longer pushes Convex. Whether that key was revoked in Convex was not verified (open item 3).
-- Whether production rejects the retired session cookie, guest token, server secret and admin password was not verified for this record. [#418](https://github.com/AustinKelsay/visibible/pull/418) reports live checks on the reset deployment without listing which retired credentials they covered (open item 3).
+- The old Convex production deploy key was revoked, and the Vercel build no longer holds a deploy key or pushes Convex. All four retired Visibible OpenRouter keys were verified disabled at OpenRouter. A replacement key was installed for the clean production release.
+- Live checks verified the replacement session and guest-signing keys, working replacement server and admin access, and rejection of known retired local and preproduction credentials. The exact retired production values were unavailable for direct replay.
 - The four production Convex pushes made by the affected builds added or removed no modules, indexes, scheduled jobs or auth settings. Between the first injected commit and 13 Nov 21:30 the audit log shows only those pushes and the owner's own actions.
-- No injected commit appears in any of the nine repositories after 12 Nov 17:48.
-- `relay.primal.net` and `nos.lol` hold nothing signed by the Visibible key after 10 Nov 16:00. `relay.damus.io` did not answer.
-- The production reader serves the #418 race fixes (the recovery page waits for the guest session before it accepts a code), and the last production Convex push is the one made by hand after the merge.
-- The primary local checkout last installed dependencies on 10 November, so the hook did not run there. Other worktrees were not checked.
+- No later malicious injection was found in the reviewed GitHub activity. The 18 November scan covered 487 repositories and 427 open PRs, with targeted coverage in 20 of the repositories. The payload remains reachable in the histories of the ten affected repositories.
+- At the 13 November check, `relay.primal.net` and `nos.lol` returned no events signed by the old Visibible key after 10 Nov 16:00. `relay.damus.io` did not answer.
+- The clean [#418](https://github.com/AustinKelsay/visibible/pull/418) release was verified on both production domains. The restore and live checks preserved all 405 credits, 34 invoices and 658 ledger entries. Temporary release access was revoked after verification.
+- Bounded local triage found no known payload or matching reflog entry in nine working copies. The primary local checkout last installed dependencies on 10 November. The review did not include full endpoint forensics.
 
 ## What changed to prevent a repeat
 
-- **`main` accepts changes only through a pull request with a passing `quality-gates` check.** The ruleset has no bypass list, blocks deletion and force pushes, and applies to administrators. A direct push of an empty commit was refused on 13 November. A credential with administration rights can still edit the ruleset, so this stops the automated push that happened, not a deliberate attacker.
+- **FROSTR removed the browser credential.** Both codebases use unauthenticated calls for public metadata. The clean FROSTR production build was verified on 13 November.
+- **`main` accepts changes only through a pull request with a passing `quality-gates` check.** The ruleset has no bypass list, blocks deletion and force pushes, and applies to administrators. A direct push of an empty commit was refused on 13 November. A credential with administration rights can still edit the ruleset.
 - **Installs do not run lifecycle scripts.** The repository `.npmrc` sets `ignore-scripts=true`, CI installs with `--ignore-scripts`, and the Vercel install command is `npm ci --ignore-scripts`.
 - **CI refuses install hooks.** The workflow fails when `package.json` declares any script npm runs on install (`preinstall`, `install`, `postinstall`, the `prepare` and `dependencies` families, `prepublish`), so such a hook cannot pass the required check.
 - **CI actions are pinned to commits and the job token is read-only.**
 - **Vercel no longer deploys on push.** Production is released by hand ([Vercel deployment](../../llm/workflow/VERCEL_WORKFLOWS.md)).
 
-## Still open
+## Remaining limits and evidence
 
-These need the owner; nothing in the repository can settle them.
-
-1. **How the GitHub credential was taken.** Where and how it was captured is unknown. The first malicious use seen was in another repository 29 hours before this one, which dates the theft to 11 November 12:11 at the latest but does not locate it. One hypothesis is an infected checkout that ran an install while a GitHub credential was readable, on a development machine or in a CI job; this repository's own environments are not excluded. Until the source is found, credentials on every machine that held this one are suspect.
-2. **The Nostr identity: retired.** The signing key was within reach and a Nostr key cannot be rotated, so on 13 November the owner chose to treat it as compromised and retire the identity. Publishing stays off and the key is no longer stored in Convex. A new identity was made on 16 November (`npub1twv27clwyzsdy2kjffuqgk5ph6hmflsnclnq92gwaupclyxfq2vswjgc86`), with publishing still off; the owner chose to leave the old account's posts and send no farewell note. Publishing must not be turned on again with the old key ([Nostr](../../llm/context/NOSTR.md)).
-3. **Confirm** in each dashboard that the old Convex deploy key and the old GitHub credential are revoked, that the old OpenRouter key is deleted at OpenRouter and not only replaced here, and that its usage shows no spend that the app did not make. Confirm against production that the retired session cookie, guest token, server secret and admin password are refused, as [the recovery guide](../agents/session-recovery.md#deployment-verification-still-required) requires, and note the result here.
-4. **The script stays in public Git history** at `35f7476a`. Removing it means rewriting `main`, which changes every later commit id. Leaving it is the recommendation: it holds none of this project's secrets.
+- **Old deployments and history.** Historical affected builds were kept behind Vercel authentication. Hosted dev/preview was left blocked pending a clean release. The affected revisions remain in Git history and are unsafe for builds or rollbacks.
+- **Nostr.** The exposed signing key was removed from Convex and Vercel, and the old identity remains permanently retired. Publishing resumed on 17 November using the new identity created on 16 November. The old posts were left in place. [Nostr operations](../../llm/context/NOSTR.md)
+- **Evidence.** The owner-only incident archive contains the audit-log exports, redacted token-fingerprint matches, build and deployment records, recovery and revocation receipts, and the 18 November scan and branch deletion receipt. It also holds protected backups and quarantined samples. This repository records the findings without copying the private material.
 
 Wallet recovery after the reset is in [Recover a preserved wallet](../agents/session-recovery.md).

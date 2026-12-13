@@ -66,7 +66,7 @@ grant's audit record, including the review reference and redemption time.
 Destroy the private delivery copy after successful recovery. Do not delete
 financial history or credit it again.
 
-## Deployment verification still required
+## Deployment verification after a credential reset
 
 The local regression tests use dummy wallets, keys and payment records. Before
 restoration, verify the actual clean deployment rejects the retired cookie,
@@ -74,3 +74,6 @@ guest JWT, server and admin credentials; accepts the replacement credentials;
 preserves all existing balances; and keeps Nostr disabled. Build from the clean
 source with reviewed dependencies and no infected build cache. Do not use the
 incident validation dependency tree as a production artifact.
+
+The November 2026 recovery results and the limits of the retired-credential
+checks are recorded in the [incident postmortem](../incidents/2026-11-12-injected-install-script.md#what-was-checked-afterwards).
