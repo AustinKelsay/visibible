@@ -92,6 +92,8 @@ class MockQuery {
     return this.rows();
   }
 
+  async *[Symbol.asyncIterator]() { yield* this.rows(); }
+
   async take(limit: number): Promise<Array<SessionDoc | LedgerDoc>> {
     return this.rows().slice(0, limit);
   }

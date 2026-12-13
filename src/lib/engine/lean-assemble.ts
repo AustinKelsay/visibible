@@ -1,9 +1,6 @@
-/**
- * One moment's lean rendering, assembled the same way for the request path and the evaluation command: the moment
- * and its in-section neighbours from the imported text, the section's cast with the canon stage it assigns each
- * member (all of it, or no image), the current reference sheets that load, and the prompt with the packet saved beside
- * the request. No model is called: nothing here is paid.
- */
+// One moment's lean rendering, assembled the same way for the request path and the evaluation command: the moment and its
+// in-section neighbours from the imported text, the section's cast with the canon stage it assigns each member (all of it, or
+// no image), the current reference sheets that load, and the prompt with the packet saved beside the request.
 import { contentVersion } from "../../../convex/_helpers/contentVersion";
 import type { ArtStyle } from "../work-preparation";
 import { buildLeanRendering, leanCastMember, LEAN_PROMPT_MAX_CHARS, LEAN_PROMPT_VERSION, type LeanCastMember, type LeanRanked, type LeanReference, type LeanSelectedReference } from "./lean";
@@ -13,7 +10,6 @@ type Record_ = { recordId: string; version: string; payload: Record<string, unkn
 
 /** A stored reference image: the blob, the inputs it was made from and whether the owner pinned it. */
 export type ReferenceRecord = { storageId: string; inputs: Array<{ kind: string; recordId: string; version: string }>; fingerprint: string; pinned: boolean };
-
 /** A reference is usable when pinned or when every input the engine knows about matches the current versions. */
 export function referenceIsCurrent(reference: ReferenceRecord, required: Array<{ kind: string; recordId: string; version: string }>) {
   return reference.pinned || required.every((r) => reference.inputs.some((i) => i.kind === r.kind && i.recordId === r.recordId && i.version === r.version));
@@ -25,18 +21,12 @@ export type LeanAssembleDeps = {
   /** Every active moment, for works whose moments span several units; unit-mode works never need it. */
   listMoments: () => Promise<MomentRange[]>;
   getReference: (kind: "sheet" | "styleReference", recordId: string) => Promise<ReferenceRecord | null>;
-  /** JPEG bytes of a stored reference blob. */
   loadReference: (storageId: string) => Promise<Uint8Array>;
   onReferenceSkipped?: (kind: string, id: string, reason: "missing" | "stale") => void;
   onReferenceUnavailable?: (kind: string, id: string, error: unknown) => void;
 };
 
 export type LeanAssembleInput = { workId: string; unitId: string; styleId: string; aspectRatio: "16:9" | "21:9" | "3:2" };
-
-/**
- * The snapshot saved with a request and the provenance saved with its image. The full engine's look and plan
- * versions are left out: the lean engine makes neither.
- */
 export type LeanPacket = {
   promptVersion: string; workId: string; momentId: string; sectionId: string; eraId: string; styleId: string; styleVersion: string; briefVersion: string;
   depictionVersion: string;
@@ -53,7 +43,6 @@ export type LeanAssembleFailure =
 export type LeanAssembleSuccess = {
   ok: true; momentId: string; sectionId: string; context: MomentContext; styleEntry: { style: ArtStyle; version: string };
   present: LeanRanked[]; prompt: string; packet: LeanPacket; references: LeanSelectedReference[];
-  /** The bytes actually attached, in packet order. */
   sentReferences: Array<{ storageId: string; bytes: Uint8Array }>;
 };
 
@@ -67,8 +56,6 @@ export async function assembleLean(deps: LeanAssembleDeps, input: LeanAssembleIn
   } catch {
     return { ok: false, reason: "unit", message: "This passage is not part of the work's reference text." };
   }
-
-  // The moment and section; multi-unit works find the moment holding the unit.
   let moment = await deps.getRecord("moment", unit.id);
   if (!moment && inputs.work.momentMode !== "unit") {
     const range = momentForUnit(inputs.work, unit.id, await deps.listMoments());
@@ -87,7 +74,6 @@ export async function assembleLean(deps: LeanAssembleDeps, input: LeanAssembleIn
   } catch (error) {
     return { ok: false, reason: "context", message: "This passage's moment is malformed in the work's analysis.", error };
   }
-
   // The section's cast with the canon stage it assigns each member. A member whose canon cannot be read stops the
   // image: it may be a subject without form, whose name would then reach the image model unreplaced.
   const assigned = (section.payload.cast ?? []) as Array<{ entryId: string; stageId: string }>;
@@ -98,7 +84,6 @@ export async function assembleLean(deps: LeanAssembleDeps, input: LeanAssembleIn
     if (!member) return { ok: false, reason: "canon", message: `Preparing scene: missing canon stage ${m.entryId}:${m.stageId}.` };
     cast.push(member);
   }
-
   // References made from the current inputs: the style reference, and a sheet for any drawable cast member.
   const classical = inputs.styles.classical;
   const current = async (kind: "sheet" | "styleReference", id: string, required: Array<{ kind: string; recordId: string; version: string }>) => {
@@ -119,7 +104,6 @@ export async function assembleLean(deps: LeanAssembleDeps, input: LeanAssembleIn
     ...(styleReference ? [{ kind: "styleReference" as const, styleId: input.styleId, storageId: styleReference.storageId, version: styleReference.fingerprint }] : []),
     ...cast.flatMap((m, i) => sheets[i] ? [{ kind: "sheet" as const, entryId: m.entryId, stageId: m.stageId, storageId: sheets[i]!.storageId, version: sheets[i]!.fingerprint }] : []),
   ];
-
   const eraId = (inputs.brief.eras.find((e) => e.id === section.payload.era) ?? inputs.brief.eras[0]).id;
   // Build, load the chosen references, and rebuild without any that will not load, so its slot passes to the next.
   for (;;) {

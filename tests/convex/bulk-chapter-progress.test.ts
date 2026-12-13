@@ -52,6 +52,15 @@ describe("a bulk job's progress on the wall", () => {
     ]);
   });
 
+  it("can resume an ordered queue at a verse without losing legacy offset reads or exposing another guest's job", async () => {
+    const { t, owner, bulkId } = await setup();
+    const page = { sid: "owner", bulkGenerationId: bulkId, limit: 1 };
+    const next = { ...page, fromOrder: 1, offset: 1 };
+    expect((await owner.query(api.bulkGenerations.getVerses, next)).map(row => row.verseId)).toEqual(["john-1-6"]);
+    expect((await owner.query(api.bulkGenerations.getVerses, { ...page, offset: 1 })).map(row => row.verseId)).toEqual(["john-1-4"]);
+    expect(await guest(t, "other").query(api.bulkGenerations.getVerses, next)).toEqual([]);
+  });
+
   it("shows queued verses before any has started", async () => {
     const { owner, bulkId } = await setup();
     const statuses = await owner.query(api.bulkGenerations.getVerseStatuses, { sid: "owner", bulkGenerationId: bulkId, verseIds: chapter });

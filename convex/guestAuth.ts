@@ -1,3 +1,4 @@
+import { sessionBySid } from "./_helpers/session";
 import { query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
@@ -5,11 +6,9 @@ import { validateServerSecret } from "./_helpers/auth";
 
 export async function authenticatedGuest(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
-  if (!identity || identity.issuer !== process.env.GUEST_AUTH_ISSUER ||
-      typeof identity.guestExpiresAt !== "number" ||
+  if (!identity || identity.issuer !== process.env.GUEST_AUTH_ISSUER || typeof identity.guestExpiresAt !== "number" ||
       identity.guestExpiresAt <= Date.now() / 1000) return null;
-  const session = await ctx.db.query("sessions")
-    .withIndex("by_sid", (q) => q.eq("sid", identity.subject)).unique();
+  const session = await sessionBySid(ctx, identity.subject).unique();
   if (!session || session.revokedAt !== undefined) return null;
   return session;
 }
@@ -19,8 +18,7 @@ export const sessionForToken = query({
   args: { sid: v.string(), serverSecret: v.string() },
   handler: async (ctx, args) => {
     validateServerSecret(args.serverSecret);
-    const session = await ctx.db.query("sessions")
-      .withIndex("by_sid", (q) => q.eq("sid", args.sid)).unique();
+    const session = await sessionBySid(ctx, args.sid).unique();
     return session && session.revokedAt === undefined ? { sid: session.sid } : null;
   },
 });

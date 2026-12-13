@@ -1,0 +1,18 @@
+{
+  "route": "/genesis/1/1",
+  "builds": "Standalone Next production builds on loopback, immediately before and after the V3 session, reader and generation changes",
+  "method": "One fresh Ardia context per build at 390 x 844. Check the verse and zero session requests at network idle, then dispatch window focus once and record session requests for 500 ms. GET simulates a missing session, POST returns a fixture session. Token and quote routes use fixtures. Initial script bytes sum PerformanceResourceTiming.encodedBodySize before focus.",
+  "before": {
+    "initialScriptBytes": 123654,
+    "sessionRequestsOnFocus": [
+      "GET",
+      "POST"
+    ],
+    "pageErrors": []
+  },
+  "after": {
+    "initialScriptBytes": 123612,
+    "sessionRequestsOnFocus": [],
+    "pageErrors": []
+  }
+}

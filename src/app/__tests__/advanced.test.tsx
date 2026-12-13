@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { useQuery } from "convex/react";
 import { answerPictureRead } from "./fake-picture-reads";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import VersePage from "./verse-fixture";
 import { clearBibleApiCache } from "@/lib/bible-api";
 import { PreferencesProvider } from "@/context/preferences-context";
 import { DEFAULT_CHAT_MODEL } from "@/lib/chat-models";
@@ -32,11 +32,11 @@ const session = {
   showWelcome: vi.fn(),
 };
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => "web" }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/john/1/5",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
@@ -84,10 +84,14 @@ let container: HTMLDivElement;
 let root: Root;
 
 const params = (book: string, chapter: string, verse: string) => ({ params: Promise.resolve({ book, chapter, verse }) });
-const flush = (ms = 0) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const flush = (ms = 0) => act(async () => {
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+  else await new Promise(resolve => setTimeout(resolve, ms));
+});
 async function openVerse(book = "john", chapter = "1", verse = "6") {
   const page = await VersePage(params(book, chapter, verse));
   await act(async () => { root.render(<PreferencesProvider>{page}</PreferencesProvider>); });
+  await act(async () => { await vi.dynamicImportSettled(); });
   // The stored settings load just after the first render.
   await flush();
   await flush();
@@ -105,6 +109,7 @@ function button(name: string | RegExp, within: ParentNode = container) {
 }
 async function click(target: HTMLElement) {
   await act(async () => { target.click(); });
+  await act(async () => { await vi.dynamicImportSettled(); });
   await flush();
 }
 const cornerMenu = () => container.querySelector<HTMLElement>('[role="dialog"][aria-label="Visibible menu"]');
@@ -192,8 +197,11 @@ describe("Advanced in the corner menu", () => {
     expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(advanced()).toBeNull();
     expect(menu.textContent).not.toMatch(/Aspect ratio|Answering model|Passage details/);
+    const modelRequests = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/chat-models");
+    expect(modelRequests()).toHaveLength(0);
 
     await click(row);
+    expect(modelRequests()).toHaveLength(1);
     expect(row.getAttribute("aria-expanded")).toBe("true");
     const headings = [...advanced()!.querySelectorAll("h3")].map((heading) => heading.textContent);
     expect(headings).toEqual(["Appearance", "Image settings", "Answering model", "Passage details", "Welcome", "Feedback prompts"]);
@@ -303,10 +311,17 @@ describe("the welcome", () => {
 
 describe("feedback prompts", () => {
   const prompt = () => [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("Have feedback?"));
-  /** Read `count` verses of John 1, from verse 1, and wait as long as the prompt takes to appear. */
+  afterEach(() => vi.useRealTimers());
+  // Each visit records its count on the next frame. Advance that frame
+  // separately so React can start the two-second delay before we advance it.
   async function readVerses(count: number) {
-    for (let verse = 1; verse <= count; verse++) await openVerse("john", "1", String(verse));
-    await flush(2100);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    for (let verse = 1; verse <= count; verse++) {
+      await openVerse("john", "1", String(verse));
+      await act(async () => vi.advanceTimersToNextFrame());
+    }
+    expect(prompt()).toBeUndefined();
+    await flush(2000);
   }
 
   it("are off by default", async () => {
@@ -324,8 +339,6 @@ describe("feedback prompts", () => {
     pressEscape();
 
     await readVerses(17);
-    // The prompt shows 2 seconds after the visit that reaches its threshold; a loaded machine can run that timer late.
-    for (let wait = 0; wait < 30 && !prompt(); wait++) await flush(100);
     expect(prompt()).toBeDefined();
     await click(prompt()!);
     expect(container.querySelector('[role="dialog"][aria-label="Send feedback"]')).not.toBeNull();

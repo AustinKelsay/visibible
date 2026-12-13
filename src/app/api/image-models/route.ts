@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { catalogImageQuote, imageCapabilities } from "@/lib/image-catalog";
 import { DEFAULT_ETA_SECONDS, DEFAULT_IMAGE_MODEL, fetchImageModels, unavailableImageModels, type ImageModel } from "@/lib/image-models";
+import { directGeminiImageModels, getDirectGeminiApiKey } from "@/lib/gemini-provider";
 import { getConvexClient, getConvexServerSecret } from "@/lib/convex-client";
 import { analysisAccess } from "@/lib/engine/analysis-records";
 import { decideEngine, genericEngineMode } from "@/lib/engine/admission";
@@ -10,12 +11,9 @@ import { BIBLE_WORK_ID, findProseWork, isProseOwner, type ProseWork } from "@/li
 import { api } from "../../../../convex/_generated/api";
 import { checkIpRateLimit, rateLimitedResponse } from "@/lib/route-rate-limit";
 
-/**
- * Which art styles generation would admit right now (#177): the same decision the image route
- * makes at admission, so the reader is told before paying. Owner-only mode counts the session.
- * With a prose work, its readiness decides, styles outside its brief are unavailable, and an
- * owner-only work admits nothing for anyone else.
- */
+// Which art styles generation would admit right now (#177): the same decision the image route makes at admission, so the
+// reader is told before paying. With a prose work, its readiness decides, styles outside its brief are unavailable, and an
+// owner-only work admits nothing for anyone else.
 async function styleAvailability(request: Request | undefined, convex: ReturnType<typeof getConvexClient>, work: ProseWork | null): Promise<ArtStyleAvailability[]> {
   const mode = genericEngineMode();
   let isOwner = false;
@@ -50,7 +48,6 @@ async function viewerIsProseOwner(request: Request | undefined, convex: ReturnTy
   }
 }
 
-/** Quotes match generation admission; unversioned historical samples cannot override them. */
 function quotedSettings(model: ImageModel) {
   if (model.availability === "unavailable") return {};
   return Object.fromEntries((imageCapabilities(model.id)?.resolutions ?? []).flatMap(resolution => {
@@ -62,7 +59,8 @@ function quotedSettings(model: ImageModel) {
 export async function GET(request: Request) {
   const limit = await checkIpRateLimit(request, "image-models");
   if (!limit.allowed) return rateLimitedResponse(limit.retryAfter);
-  const key = process.env.OPENROUTER_API_KEY;
+  const key = process.env.OPENROUTER_API_KEY?.trim();
+  const geminiKey = key ? null : getDirectGeminiApiKey();
   const convex = getConvexClient();
   // An unknown work, and one the viewer may not open, are answered as the Bible would be: never an error, and
   // nothing that tells an unopened book from a missing one.
@@ -70,12 +68,12 @@ export async function GET(request: Request) {
   const listed = workParam && workParam !== BIBLE_WORK_ID ? findProseWork(workParam) : null;
   const work = listed && (listed.visibility === "public" || await viewerIsProseOwner(request, convex)) ? listed : null;
   const artStyles = await styleAvailability(request, convex, work);
-  if (!key) {
-    return NextResponse.json({ models: unavailableImageModels("Image generation is not configured"), artStyles,
+  if (!key && !geminiKey) {
+    return NextResponse.json({ configured: false, models: unavailableImageModels("Image generation is not configured"), artStyles,
       creditRange: null, error: "Image generation is not configured" },
       { headers: { "Cache-Control": "private, no-store" } });
   }
-  const result = await fetchImageModels(key);
+  const result = key ? await fetchImageModels(key) : { models: directGeminiImageModels() };
   const etas = new Map<string, number>();
   if (convex) {
     try {

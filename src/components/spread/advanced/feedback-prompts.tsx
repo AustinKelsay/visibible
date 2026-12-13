@@ -1,5 +1,4 @@
 "use client";
-
 import { AdvancedItem } from "@/components/spread/advanced/item";
 import { useSession } from "@/context/session-context";
 import { offerAdvancedSettings, setAdvancedSetting, useAdvancedSettings } from "@/lib/advanced-settings";
@@ -8,17 +7,12 @@ import { trackPreferenceChanged } from "@/lib/analytics";
 // This item lets the reader turn it on; without it the prompt never shows.
 offerAdvancedSettings("feedbackPrompts");
 
-/** A switch, off by default, that restores the occasional "Have feedback?" prompt. */
 export function FeedbackPromptsItem() {
   const { feedbackPrompts } = useAdvancedSettings();
   const { tier, credits } = useSession();
-
   return (
     <AdvancedItem title="Feedback prompts">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={feedbackPrompts}
+      <button type="button" role="switch" aria-checked={feedbackPrompts}
         onClick={() => {
           setAdvancedSetting("feedbackPrompts", !feedbackPrompts);
           trackPreferenceChanged({ preference: "feedbackPrompts", value: feedbackPrompts ? "off" : "on", source: "advanced", tier, hasCredits: credits > 0 });
@@ -30,6 +24,5 @@ export function FeedbackPromptsItem() {
           <span className={`absolute top-0.5 h-5 w-5 rounded-full shadow motion-safe:transition-[left] ${feedbackPrompts ? "left-[18px] bg-paper" : "left-0.5 bg-ink"}`} />
         </span>
       </button>
-    </AdvancedItem>
-  );
+    </AdvancedItem>);
 }

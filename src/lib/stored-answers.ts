@@ -1,6 +1,4 @@
-/**
- * Stored answers to Ask's suggested questions (#505), on the server. Convex keeps them (convex/storedAnswers.ts).
- */
+/** Stored answers to Ask's suggested questions (#505), on the server. */
 import { createHash } from "node:crypto";
 import { suggestedQuestions } from "./ask-suggestions";
 import { formatReference, parseVerseLocation } from "./navigation";
@@ -15,15 +13,12 @@ export function storableQuestion(messages: readonly Turn[], passage: Passage | u
   return passageSuggestions(passage).includes(text) ? text : null;
 }
 
-/** The passage's suggested questions, as the page shows them. */
 export function passageSuggestions(passage: Passage): string[] {
   return suggestedQuestions(passage.book, passage.chapter, Number(passage.verseRange)).map((suggestion) => suggestion.text);
 }
 
-/**
- * The key of a stored answer: the model, the translation, the whole system prompt (rules and the Scripture given) and
- * the question, so a change to any of them asks the model afresh.
- */
+// The key of a stored answer: the model, the translation, the whole system prompt (rules and the Scripture given) and the
+// question, so a change to any of them asks the model afresh.
 export function storedAnswerKey(modelId: string, translation: string, systemPrompt: string, question: string): string {
   return createHash("sha256").update(JSON.stringify([modelId, translation, systemPrompt, question])).digest("hex");
 }

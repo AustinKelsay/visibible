@@ -1,15 +1,11 @@
-/**
- * The owner-run reference step (#172): make every missing or stale sheet and style reference
- * for a work's active analysis, within a budget, resumably. Pinned references are left alone.
- * Failures after three attempts become attention items and the engine runs without them.
- */
+// The owner-run reference step (#172): make every missing or stale sheet and style reference for a work's active analysis,
+// within a budget, resumably.
 import type { WorkBrief, StyleLibrary } from "../work-preparation";
 import { SHARED_STYLES } from "../work-preparation";
 import { makeSheet, makeStyleReference, mainEra, sheetInputs, sheetSubjects, styleReferenceInputs, type ActiveEntry, type ActiveSection, type ImageMaker, type ReferenceBlobStore, type ReferenceOutcome, type VisionChecker } from "./references";
 import { contentVersion } from "../../../convex/_helpers/contentVersion";
 
 type InputRef = { kind: string; recordId: string; version: string };
-
 export interface ReferenceStore {
   listActiveRecords(kind: "entry" | "section"): Promise<Array<{ recordId: string; version: string; payload: Record<string, unknown> }>>;
   getReference(kind: "sheet" | "styleReference", recordId: string, expectedInputs: InputRef[]): Promise<{ storageId: string; stale: boolean; pinned: boolean } | null>;
@@ -18,20 +14,14 @@ export interface ReferenceStore {
 }
 
 export type ReferenceRunState = {
-  schemaVersion: 1;
-  workId: string;
-  /** Keyed by kind:recordId; a done entry applies only while its input fingerprint still matches. */
+  schemaVersion: 1; workId: string;
   done: Record<string, { ok: boolean; attempts: number; costUsd: number; at: string; fingerprint: string }>;
   spentUsd: number;
 };
 
-export function inputFingerprint(inputs: InputRef[]) {
-  return contentVersion(inputs.map((i) => [i.kind, i.recordId, i.version]));
-}
+export function inputFingerprint(inputs: InputRef[]) { return contentVersion(inputs.map((i) => [i.kind, i.recordId, i.version])); }
 
-export function emptyReferenceState(workId: string): ReferenceRunState {
-  return { schemaVersion: 1, workId, done: {}, spentUsd: 0 };
-}
+export function emptyReferenceState(workId: string): ReferenceRunState { return { schemaVersion: 1, workId, done: {}, spentUsd: 0 }; }
 
 export class ReferenceBudgetError extends Error {
   constructor(spent: number, budget: number) {
@@ -73,9 +63,7 @@ export async function planReferences(options: { workId: string; brief: WorkBrief
 export async function runReferences(options: {
   workId: string; workTitle: string; brief: WorkBrief; store: ReferenceStore; maker: ImageMaker; checker: VisionChecker; blobs: ReferenceBlobStore;
   state: ReferenceRunState; saveState: (state: ReferenceRunState) => Promise<void>; budgetUsd: number; library?: StyleLibrary; styleVersions: Record<string, string>;
-  /** Make only these records ("entry:stage" or a style id), remaking them even if fresh. */
-  only?: string[];
-  log?: (line: string) => void;
+  only?: string[]; log?: (line: string) => void;
 }): Promise<ReferenceRunState> {
   const library = options.library ?? SHARED_STYLES;
   const { state, store } = options;
@@ -107,7 +95,6 @@ export async function runReferences(options: {
     await options.saveState(state);
     log(`  ${label}: ${outcome.ok ? "ok" : "FAILED"} after ${outcome.attempts.length} attempt(s), $${cost.toFixed(4)}${outcome.notes.length ? `; notes: ${outcome.notes.length}` : ""}`);
   };
-
   // Skip a reference when it is pinned, fresh for the current inputs, or failed for exactly these
   // inputs in this run state (so a failed reference is not paid for again until something changes).
   const skip = async (kind: "sheet" | "styleReference", recordId: string, inputs: InputRef[]) => {

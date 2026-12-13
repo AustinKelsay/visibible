@@ -1,9 +1,8 @@
 "use client";
-
+import type { VerseData } from "@/lib/bible-api";
+import { ContentsButton, LookButton, LookTranslationButton } from "./reader-controls";
 import { AskDockButton, AskFoot, AskPage } from "@/components/spread/ask";
-import { ContentsButton } from "@/components/spread/contents";
 import { useLayer } from "@/components/spread/layers";
-import { LookButton, LookTranslationButton } from "@/components/spread/look";
 import { usePreferences, type TextSize } from "@/context/preferences-context";
 import { PageTurnLink, type TrackPageTurn } from "@/components/spread/page-turn";
 import { withItalics } from "@/components/spread/prose-text";
@@ -11,14 +10,12 @@ import { MapLink } from "@/components/spread/place-map";
 import type { VerseSetting } from "@/lib/verse-setting";
 import { readableReference } from "@/lib/readable-reference";
 
-/** The verse's size on the words page for each of Look's text sizes, phone then computer. */
 const VERSE_SIZE: Record<TextSize, string> = {
   small: "text-[22px] leading-[1.4] md:text-[28px] md:leading-[1.35] short:text-[24px]",
   medium: "text-[26px] leading-[1.35] md:text-[34px] md:leading-[1.3] short:text-[28px]",
   large: "text-[31px] leading-[1.3] md:text-[42px] md:leading-[1.25] short:text-[34px]",
 };
 
-/** A prose moment's paragraphs are longer than a verse, so each text size sets them smaller. */
 const PROSE_SIZE: Record<TextSize, string> = {
   small: "text-[17px] leading-[1.55] md:text-[19px] md:leading-[1.6]",
   medium: "text-[19px] leading-[1.55] md:text-[22px] md:leading-[1.55]",
@@ -26,71 +23,32 @@ const PROSE_SIZE: Record<TextSize, string> = {
 };
 
 const FADE_INTO_FOOT = "linear-gradient(to bottom, #000 calc(100% - 2rem), transparent)";
-
 export interface WordsPageProps {
-  bookName: string;
-  chapter: number;
+  sourceNote?: VerseData["sourceNote"]; bookName: string; chapter: number;
   /** A prose division's name; the words page then heads the moment with it instead of a verse number. */
-  chapterLabel?: string;
-  reference: string;
-  verseNumber: number;
-  verseText: string;
-  /** A prose moment's paragraphs, shown in place of the verse. */
-  paragraphs?: readonly string[];
-  totalVerses: number;
-  /** The Bible translation, which opens Look; a prose moment has none. */
-  translationName?: string;
-  prevUrl?: string;
-  nextUrl?: string;
-  onTurn: TrackPageTurn;
-  /** Whether the page offers Ask (the Bible does; a prose work does not). Ask needs an `AskProvider` around it. */
-  offersAsk: boolean;
-  /** Where the verse happens, for the map link (#532); a verse without one, and a prose moment, have none. */
-  setting?: VerseSetting | null;
+  chapterLabel?: string; reference: string; verseNumber: number; verseText: string; paragraphs?: readonly string[];
+  totalVerses: number; translationName?: string; prevUrl?: string; nextUrl?: string; onTurn: TrackPageTurn;
+  offersAsk: boolean; setting?: VerseSetting | null;
 }
 
-/**
- * The words page: the book and chapter, the verse number, the verse, the place to ask about it, and a
- * foot line with the translation and position. A long verse scrolls inside the page; the foot line stays
- * put. On a phone previous and next sit beside the foot line and the dock's "Ask a question…" replaces
- * the suggestions; on a computer previous and next live in the dock. Asking turns the page over (AskPage).
- * The whole-picture view puts it aside: it slides off to the right on a computer and is hidden on a phone.
- * The verse is set in Look's text size, and the translation name opens Look. A verse with a setting has the map link
- * under it (place-map.tsx).
- *
- * A prose moment's page names the work and its division, then its paragraphs; it has no translation and no Ask.
- */
+// The words page: the book and chapter, the verse number, the verse, the place to ask about it, and a foot line with the
+// translation and position.
 export function WordsPage({
-  bookName,
-  chapter,
-  chapterLabel,
-  reference,
-  verseNumber,
-  verseText,
-  paragraphs,
-  totalVerses,
-  translationName,
-  prevUrl,
-  nextUrl,
-  onTurn,
-  offersAsk,
-  setting,
+  bookName, chapter, chapterLabel, reference, verseNumber,
+  verseText, sourceNote, paragraphs, totalVerses, translationName,
+  prevUrl, nextUrl, onTurn, offersAsk, setting,
 }: WordsPageProps) {
   const aside = useLayer("whole-picture").isOpen;
   const { textSize } = usePreferences();
   return (
-    <article
-      inert={aside}
-      data-text-size={textSize}
+    <article inert={aside} data-text-size={textSize}
       className={`spread-words relative flex min-h-0 flex-1 flex-col bg-reader-page phone-land:min-w-0 phone-land:border-l phone-land:border-ink/10 md:absolute md:inset-y-0 md:right-0 md:w-[var(--words-page-width)] md:border-l md:border-ink/10 md:bg-reader-page-glass md:backdrop-blur-2xl md:backdrop-saturate-150 ${aside ? "max-md:hidden" : ""}`}
     >
       {/* A long verse fades into the foot line rather than stopping at a hard edge; the bottom padding
           lets its last line scroll clear of the fade. */}
-      <div
-        data-turn-in="slide"
+      <div data-turn-in="slide"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 phone-short:pt-5 md:px-9 md:pt-16 lg:px-14 short:pt-7"
-        style={{ maskImage: FADE_INTO_FOOT, WebkitMaskImage: FADE_INTO_FOOT }}
-      >
+        style={{ maskImage: FADE_INTO_FOOT, WebkitMaskImage: FADE_INTO_FOOT }}>
         {paragraphs ? (
           <>
             <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-ink/(--quiet-55)">{bookName}</p>
@@ -106,12 +64,18 @@ export function WordsPage({
             <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-ink/(--quiet-55)">
               {bookName} · Chapter {chapter}
             </p>
-            <h1 className="mt-3 font-serif text-6xl leading-none lining-nums text-ink/(--quiet-60) phone-short:mt-2 phone-short:text-5xl md:mt-8 md:text-8xl short:mt-3 short:text-6xl">
+            <h1 className="mt-3 flex items-center gap-4 font-serif text-5xl leading-none lining-nums text-(--reader-accent) after:h-px after:w-12 after:bg-current after:opacity-50 phone-short:mt-2 phone-short:text-4xl md:mt-6 md:text-7xl short:mt-3 short:text-5xl">
               <span className="sr-only">{readableReference(`${bookName} ${chapter}`)}:</span>{verseNumber}
             </h1>
             <p className={`mt-4 max-w-[30ch] font-serif text-pretty text-ink/95 phone-short:mt-3 md:mt-8 short:mt-4 ${VERSE_SIZE[textSize]}`}>
               {verseText}
             </p>
+            {sourceNote && (
+              <details className="mt-4 text-sm leading-relaxed text-ink/70">
+                <summary className="cursor-pointer">Manuscript note</summary>
+                {sourceNote.note} <a className="underline" href={sourceNote.source} target="_blank" rel="noreferrer">Source</a>
+              </details>
+            )}
             {setting ? <MapLink setting={setting} bookName={bookName} chapter={chapter} verseNumber={verseNumber} /> : null}
           </>
         )}
@@ -137,6 +101,5 @@ export function WordsPage({
         <PageTurnLink direction="next" href={nextUrl} onTurn={onTurn} className="md:hidden" />
       </footer>
       {offersAsk ? <AskPage /> : null}
-    </article>
-  );
+    </article>);
 }

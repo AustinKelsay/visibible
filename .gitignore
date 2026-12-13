@@ -68,3 +68,6 @@ function_spec.json
 
 # Agent worktrees: other checkouts of this repository
 /.claude/worktrees/
+
+# Private standalone Convex data
+/.convex/

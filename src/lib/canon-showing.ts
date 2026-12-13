@@ -1,4 +1,3 @@
-/** Shared no-form canon representation; no drafting or provider calls. */
 import { z } from "zod";
 
 export const canonShowingSchema = z.array(z.union([

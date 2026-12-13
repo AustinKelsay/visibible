@@ -191,7 +191,7 @@ vi.mock("@ai-sdk/openai", async () => {
 // that names a passage waited out its ten-second timeout and failed.
 vi.mock("@/lib/scripture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scripture")>()),
-  getChapter: vi.fn(async () => ({
+  readChapter: vi.fn(async () => ({
     bookId: "GEN", bookName: "Genesis", chapter: 1, translationId: "web", translationName: "World English Bible",
     verses: [1, 2, 3].map((verse) => ({ bookId: "GEN", bookName: "Genesis", chapter: 1, verse, text: `Server text of verse ${verse}.` })),
   })),

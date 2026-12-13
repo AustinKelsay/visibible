@@ -7,12 +7,21 @@ function callRoute(url: string, username: string) {
 
 describe("GET /.well-known/lnurlp/[username]", () => {
   beforeEach(() => {
+    vi.stubEnv("LNURL_PAY_URL", "https://payments.example.test/lnurlp/pay");
     vi.stubEnv("LNURLP_FALLBACK_URL", "");
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it.each(["", "http://insecure.test", "invalid"])("makes no request without a configured HTTPS payment origin (%s)", async origin => {
+    vi.stubEnv("LNURL_PAY_URL", origin);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await callRoute("https://example.test/.well-known/lnurlp/pay", "pay")).status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("forwards the username and query string and returns the upstream JSON uncached", async () => {
@@ -23,7 +32,7 @@ describe("GET /.well-known/lnurlp/[username]", () => {
     const response = await callRoute("https://visibible.com/.well-known/lnurlp/pay?nostr=1", "pay");
 
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://tower.taila60b27.ts.net:10000/.well-known/lnurlp/pay?nostr=1"
+      "https://payments.example.test/.well-known/lnurlp/pay?nostr=1"
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/json");
@@ -49,7 +58,7 @@ describe("GET /.well-known/lnurlp/[username]", () => {
     await callRoute("https://visibible.com/.well-known/lnurlp/x", "../admin");
 
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://tower.taila60b27.ts.net:10000/.well-known/lnurlp/..%2Fadmin"
+      "https://payments.example.test/.well-known/lnurlp/..%2Fadmin"
     );
   });
 

@@ -1,8 +1,4 @@
-/**
- * Attention items (#179, #180): one open item per (work, reason, kind, record). Checker items
- * count repeats; reader image reports also keep every message with its time, and a report on a
- * closed item reopens it while keeping the previous closure in its history.
- */
+/** Attention items (#179, #180): one open item per (work, reason, kind, record). */
 import type { MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
@@ -17,12 +13,9 @@ export async function openAttention(
   item: { workId: string; reason: string; kind?: string; recordId?: string; generation?: number; detail?: string },
 ) {
   const now = Date.now();
-  const existing = await ctx.db
-    .query("attentionItems")
-    .withIndex("by_work_reason_kind_recordId", (q) =>
-      q.eq("workId", item.workId).eq("reason", item.reason).eq("kind", item.kind).eq("recordId", item.recordId),
-    )
-    .collect();
+  const existing = await ctx.db.query("attentionItems").withIndex("by_work_reason_kind_recordId", (q) =>
+    q.eq("workId", item.workId).eq("reason", item.reason).eq("kind", item.kind).eq("recordId", item.recordId),
+  ).collect();
   const open = existing.find((a) => a.status === "open");
   if (open) {
     await ctx.db.patch(open._id, { count: open.count + 1, lastActivityAt: now, detail: item.detail ?? open.detail, generation: item.generation ?? open.generation });
@@ -38,12 +31,9 @@ export async function openReaderReport(
 ) {
   const now = Date.now();
   const recordId = String(report.imageId);
-  const existing = await ctx.db
-    .query("attentionItems")
-    .withIndex("by_work_reason_kind_recordId", (q) =>
-      q.eq("workId", report.workId).eq("reason", READER_REPORT_REASON).eq("kind", "image").eq("recordId", recordId),
-    )
-    .collect();
+  const existing = await ctx.db.query("attentionItems").withIndex("by_work_reason_kind_recordId", (q) =>
+    q.eq("workId", report.workId).eq("reason", READER_REPORT_REASON).eq("kind", "image").eq("recordId", recordId),
+  ).collect();
   const current = existing.find((a) => a.status === "open") ?? existing.sort((a, b) => b.lastActivityAt - a.lastActivityAt)[0];
   const entry = { at: now, message: report.message };
   if (current) {

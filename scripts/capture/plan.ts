@@ -188,36 +188,27 @@ export type Machine = {
   list: (dir: string) => string[];
 };
 
-/**
- * The browser to drive: `CAPTURE_BROWSER` when set, else an installed Chrome or Chromium, else the newest Chromium a
- * Playwright install already downloaded. Nothing is ever downloaded here.
- */
+export const ARDIA = "/Applications/Ardia.app/Contents/MacOS/Ardia";
+
+/** On macOS the only capture browser is Ardia. Playwright creates a fresh temporary profile per launch. */
 export function findBrowser({ env, platform, home, exists, list }: Machine): string {
+  if (platform === "darwin") {
+    if (exists(ARDIA)) return ARDIA;
+    throw new Error("Ardia is required at " + ARDIA);
+  }
   if (env.CAPTURE_BROWSER) {
     if (exists(env.CAPTURE_BROWSER)) return env.CAPTURE_BROWSER;
     throw new Error(`CAPTURE_BROWSER is ${env.CAPTURE_BROWSER}, which does not exist`);
   }
-  const mac = platform === "darwin";
-  const installed = mac
-    ? ["/Applications", `${home}/Applications`].flatMap((apps) => [
-        `${apps}/Google Chrome.app/Contents/MacOS/Google Chrome`,
-        `${apps}/Chromium.app/Contents/MacOS/Chromium`,
-      ])
-    : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"];
-  const cache = mac ? `${home}/Library/Caches/ms-playwright` : `${home}/.cache/ms-playwright`;
+  const cache = `${home}/.cache/ms-playwright`;
   const builds = list(cache)
     .filter((name) => /^chromium-\d+$/.test(name))
     .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)));
-  const downloaded = builds.flatMap((build) =>
-    mac
-      ? ["arm64", "x64"].map(
-          (arch) => `${cache}/${build}/chrome-mac-${arch}/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
-        )
-      : [`${cache}/${build}/chrome-linux64/chrome`, `${cache}/${build}/chrome-linux/chrome`],
-  );
+  const installed = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"];
+  const downloaded = builds.flatMap(build => [`${cache}/${build}/chrome-linux64/chrome`, `${cache}/${build}/chrome-linux/chrome`]);
   const found = [...installed, ...downloaded].find(exists);
   if (found) return found;
-  throw new Error("No Chrome or Chromium found. Install one, or set CAPTURE_BROWSER to the browser's executable");
+  throw new Error("No browser found. Set CAPTURE_BROWSER to the browser executable");
 }
 
 /** The picture's file name: `<state>-<size>.png` in dark, `<state>-<size>-light.png` in light. */

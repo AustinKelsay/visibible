@@ -72,6 +72,25 @@ afterEach(() => {
 });
 
 describe("purchase intents", () => {
+  it("rejects a null purchase body before requesting a quote or an invoice", async () => {
+    const result = await POST(new Request("http://localhost:3000/api/invoice", { method: "POST", body: "null" }));
+    expect(result.status).toBe(400);
+    expect(getBtcPrice).not.toHaveBeenCalled();
+    expect(createLightningInvoice).not.toHaveBeenCalled();
+  });
+
+  it.each([[1, 100], [3, 300]])("credits the advertised $%i bundle once across replay and settlement", async (amountUsd, credits) => {
+    const intent = { amountUsd, intentId: INTENT };
+    const invoice = await (await buy(intent)).json();
+    expect(invoice).toMatchObject({ amountUsd, credits });
+    expect(await (await buy(intent)).json()).toEqual(invoice);
+    const { paymentHash, amountSats, invoiceId } = (await saved()).invoices[0];
+    const payment = { invoiceId, paymentHash: paymentHash!, amountPaidSats: amountSats, serverSecret: "test-secret" };
+    expect(await t.action(api.invoices.confirmPayment, payment)).toMatchObject({ creditsAdded: credits, newBalance: credits });
+    expect(await t.action(api.invoices.confirmPayment, payment)).toEqual({ success: true, alreadyPaid: true });
+    expect(createLightningInvoice).toHaveBeenCalledTimes(1);
+  });
+
   it("saves owner, bundle and sats quote before asking the node", async () => {
     let seenByNode: Awaited<ReturnType<typeof saved>> | undefined;
     vi.mocked(createLightningInvoice).mockImplementationOnce(async () => {

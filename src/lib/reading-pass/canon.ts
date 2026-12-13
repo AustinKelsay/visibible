@@ -1,13 +1,6 @@
-/**
- * Canon drafting (#170, spec #165 §4): one Haiku 5.5 call per entry that stands on stage in any
- * section, after the reading pass and the brief. Text is binding, then the work's own
- * illustrative tradition, then invention within the era; no film, television, actor or
- * public-figure likeness. Each stage is a complete description of about 500 characters with the
- * quotes it relied on, verified against the exact unit text and kept for audit only. Characters
- * and locations get at most three stages, objects one; section casts are assigned to existing
- * stages. Entries whose depiction rules forbid a body are marked has_form: false so sheets skip
- * them while their constrained canon stays.
- */
+// Canon drafting (#170, spec #165 §4): one Haiku 5.5 call per entry that stands on stage in any section, after the reading
+// pass and the brief. Each stage is a complete description of about 500 characters with the quotes it relied on, verified
+// against the exact unit text and kept for audit only.
 import { z } from "zod";
 import { canonShowingSchema, compileCanonShowing, type CanonShowing } from "../canon-showing";
 import type { ReferenceUnit, WorkReader } from "../work-input";
@@ -21,9 +14,7 @@ const stageFields = {
   quotes: z.array(z.object({ unit: text, quote: text }).strict()),
 };
 export const canonOutputSchema = z.object({
-  kind: z.enum(["character", "location", "object"]),
-  has_form: z.boolean(),
-  appearance_from_text: text,
+  kind: z.enum(["character", "location", "object"]), has_form: z.boolean(), appearance_from_text: text,
   stages: z.array(z.union([
     z.object({ ...stageFields, text }).strict(),
     z.object({ ...stageFields, showing: canonShowingSchema }).strict(),
@@ -40,15 +31,11 @@ export const canonOutputSchema = z.object({
 });
 export type CanonOutput = z.infer<typeof canonOutputSchema>;
 
-/**
- * A work whose depiction profile words no subjects without form (ADR 0010) cannot render one, so its drafter is not
- * offered the choice: every entry has a form and prose stages. Haiku otherwise marked Alice's Caterpillar, a garden
- * and the rabbit-hole "no form" under a brief with no rule against a body.
- */
+// A work whose depiction profile words no subjects without form (ADR 0010) cannot render one, so its drafter is not offered
+// the choice: every entry has a form and prose stages. Haiku otherwise marked Alice's Caterpillar, a garden and the
+// rabbit-hole "no form" under a brief with no rule against a body.
 export const canonFormOnlySchema = z.object({
-  kind: z.enum(["character", "location", "object"]),
-  has_form: z.literal(true),
-  appearance_from_text: text,
+  kind: z.enum(["character", "location", "object"]), has_form: z.literal(true), appearance_from_text: text,
   stages: z.array(z.object({ ...stageFields, text }).strict()),
   section_stages: z.array(z.object({ section: text, stage: text }).strict()),
 }).strict();
@@ -57,7 +44,6 @@ export const canonFormOnlySchema = z.object({
 export const CANON_PROMPT_VERSION = "2026-10-22-canon-showing-v3";
 /** Wording of new drafts for a work with no subjects without form: the same prompt plus one closing rule. */
 export const CANON_FORM_ONLY_PROMPT_VERSION = "2026-10-30-canon-form-only-v1";
-
 export const CANON_SYSTEM = `You write CANON ENTRIES for an illustrated edition of a work of literature. A canon entry fixes the identity of one character, location or object so that independently generated images agree with each other. Return only JSON matching the schema.
 
 Rules:
@@ -74,25 +60,15 @@ Rules:
 - \`quotes\`: short passages (under 120 characters, copied exactly) the stage relied on, each with the id of the unit it comes from. Only quote units you were given; give none if nothing in the text describes appearance.
 - \`section_stages\`: for every story section listed, the id of the stage present in it. With one stage, every section uses it.
 - \`source\`: text, tradition, invention, or mixed. \`appearance_from_text\`: one sentence saying what the text fixes and what you supplied.`;
-
 export const CANON_TEXT_CAP = 500;
 const CANON_TEXT_TOLERANCE = 560;
 const MAX_STAGES = { character: 3, location: 3, object: 1 } as const;
 const MENTION_CAP_CHARS = 14_000;
-
 export type CanonStage = { id: string; label: string; when: string; text: string; source: string; quotes: Array<{ unit: string; quote: string }>; showing?: CanonShowing };
 export type CanonEntryResult = {
   /** Absent on historical drafts; never infer the current version for saved results. */
-  promptVersion?: string;
-  entryId: string;
-  kind: MergedEntry["kind"];
-  hasForm: boolean;
-  appearanceFromText: string;
-  stages: CanonStage[];
-  /** Stage id per section id the entry is on stage in. */
-  sectionStages: Record<string, string>;
-  problems: string[];
-  attempts: number;
+  promptVersion?: string; entryId: string; kind: MergedEntry["kind"]; hasForm: boolean; appearanceFromText: string;
+  stages: CanonStage[]; sectionStages: Record<string, string>; problems: string[]; attempts: number;
 };
 
 export function normalizeQuote(value: string): string {
@@ -199,7 +175,6 @@ ${units.map(sourceLine).join("\n") || "(no whole source unit fits the selection 
   return { user, sectionIds: onStage.map((s) => s.firstUnitId) };
 }
 
-/** Apply the code rules to a drafted entry: quote checks, stage caps, assignment validity. */
 export function checkCanon(work: WorkReader, entry: MergedEntry, output: CanonOutput, sectionIds: string[]): Omit<CanonEntryResult, "attempts"> {
   // Enforce the representation even for direct callers; old saved canon never passes here.
   output = canonOutputSchema.parse(output);
@@ -236,13 +211,11 @@ export function checkCanon(work: WorkReader, entry: MergedEntry, output: CanonOu
   return { entryId: entry.id, kind: output.kind === entry.kind ? entry.kind : entry.kind, hasForm: output.has_form, appearanceFromText: output.appearance_from_text, stages, sectionStages, problems };
 }
 
-/** The closing rule for a work whose depiction profile has no subjects without form. */
 export const CANON_FORM_ONLY_SYSTEM = `${CANON_SYSTEM}
 - This work has no subjects without form: every entry, including animals, places and objects, has has_form true and returns stage text.`;
 
 export async function draftCanonEntry(options: {
   work: WorkReader; entry: MergedEntry; brief: WorkBrief; sections: MergedSection[]; sectionEras: Record<string, string>; hints: CanonHint[]; model: TextModel;
-  /** The work's depiction profile has no `effects` wording, so every entry is drafted with a form. */
   formOnly?: boolean;
 }): Promise<CanonEntryResult> {
   const { user, sectionIds } = canonUserPrompt(options);

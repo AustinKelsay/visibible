@@ -1,5 +1,4 @@
 "use client";
-
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TranslationSelector } from "./translation-selector";
@@ -23,16 +22,12 @@ export function PassageUnavailable({ reference, translation, retryable }: {
             : "The Scripture service did not provide this verse for the selected translation. Choose another translation to stay at this passage."}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={() => startTransition(() => router.refresh())}
-            disabled={pending}
-            className="min-h-11 rounded-lg bg-[var(--accent)] px-5 py-2 text-[var(--accent-text)] disabled:opacity-50"
-          >
+          <button onClick={() => startTransition(() => router.refresh())} disabled={pending}
+            className="min-h-11 rounded-lg bg-[var(--accent)] px-5 py-2 text-[var(--accent-text)] disabled:opacity-50">
             {pending ? "Retrying…" : "Try again"}
           </button>
           <TranslationSelector variant="full" />
         </div>
       </section>
-    </main>
-  );
+    </main>);
 }

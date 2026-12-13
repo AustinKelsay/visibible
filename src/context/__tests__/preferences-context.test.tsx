@@ -23,7 +23,7 @@ function clearCookies() {
 beforeEach(() => { clearCookies(); refresh.mockClear(); });
 afterEach(() => { vi.unstubAllGlobals(); clearCookies(); });
 
-async function hydrate(storage: Map<string, string>) {
+async function hydrate(storage: Map<string, string>, afterMount?: (preferences: ReturnType<typeof usePreferences>) => void) {
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
@@ -37,6 +37,7 @@ async function hydrate(storage: Map<string, string>) {
   }
   const root = createRoot(document.createElement("div"));
   await act(async () => root.render(createElement(PreferencesProvider, null, createElement(Probe))));
+  if (afterMount) act(() => afterMount(current!));
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
   return { preferences: () => current!, unmount: () => act(() => root.unmount()) };
 }
@@ -115,5 +116,19 @@ it("keeps the Advanced group untouched when Look's choices are written", async (
   await act(async () => view.preferences().setArtStyle("watercolor"));
   await act(async () => view.preferences().setAutoGenerate(true));
   expect(stored(storage)).toEqual({ version: 1, look: { artStyle: "watercolor" }, autoGenerate: true, advanced });
+  view.unmount();
+});
+
+
+it("keeps immediate choices while loading the other saved settings", async () => {
+  const storage = new Map([[RECORD, JSON.stringify({ look: { artStyle: "watercolor" }, autoGenerate: true })]]);
+  document.cookie = "visibible-translation=kjv; path=/";
+  const view = await hydrate(storage, preferences => {
+    preferences.setTextSize("large");
+    preferences.setAutoGenerate(false);
+    preferences.setTranslation("asv");
+  });
+  expect(view.preferences()).toMatchObject({ textSize: "large", artStyle: "watercolor", autoGenerate: false, translation: "asv" });
+  expect(stored(storage)).toMatchObject({ look: { artStyle: "watercolor", textSize: "large" }, autoGenerate: false });
   view.unmount();
 });

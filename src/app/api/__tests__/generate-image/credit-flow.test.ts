@@ -116,7 +116,7 @@ vi.mock("@/lib/convex-client", () => ({
             : entries.length ? "reserved" : "none";
       }
 
-      // Query for session data
+      mockState.callHistory.push({ action: "getSession", args });
       const sid = args.sid as string;
       const session = mockState.sessions.get(sid);
       return session || null;
@@ -124,6 +124,9 @@ vi.mock("@/lib/convex-client", () => ({
     mutation: vi.fn(async (_apiPath: FunctionReference<"mutation">, args: Record<string, unknown>) => {
       if (getFunctionName(_apiPath).startsWith("analysis:") || getFunctionName(_apiPath).startsWith("quotes:")) {
         return requestDb.mutation(_apiPath as never, args as never);
+      }
+      if ("inputFingerprint" in args || ("requestId" in args && "status" in args)) {
+        mockState.callHistory.push({ action: "generationWrite", args });
       }
       if ("inputFingerprint" in args) {
         if (failAdmission) throw new Error("Admission unavailable");
@@ -619,6 +622,7 @@ describe("Image Generation API Credit Flow", () => {
         resetMockState([{ ...fixtures.sessions.admin, sid: "test-session" }]);
         const owner = await POST(prose("prose-owner"));
         expect(owner.status).toBe(200);
+        expect(getCallCount("sessions:getSession")).toBe(1);
         expect(seen).toEqual([expect.objectContaining({ workId: "alice-in-wonderland", verseId: "the-pool-of-tears-1", reference: "The Pool of Tears ¶1", styleId: "watercolor", isOwner: true,
           readiness: expect.objectContaining({ activeGeneration: 1, briefVersion: "bv" }) })]);
 
@@ -1009,7 +1013,7 @@ describe("Image Generation API Credit Flow", () => {
       expect(imageCalls()).toHaveLength(2);
     });
 
-    it("fails the request and releases the hold when the reservation or settlement action throws, without a second attempt", async () => {
+    it("releases a failed reservation and keeps a saved image pending when settlement is uncertain", async () => {
       await prepareWork();
       const { POST } = await import("../../generate-image/route");
       failReserve = true;
@@ -1025,7 +1029,9 @@ describe("Image Generation API Credit Flow", () => {
       const settlementFailed = await POST(createGenerateImageRequest({ ...body, requestId: "generic-settle" }));
       // The debit result is unknown: the picture and its hold stay, and the request succeeds pending billing.
       expect(settlementFailed.status).toBe(200);
-      expect(await settlementFailed.json()).toMatchObject({ billingPending: true, savedImageId: expect.any(String) });
+      const pending = await settlementFailed.json();
+      expect(pending).toMatchObject({ billingPending: true, savedImageId: expect.any(String) });
+      expect(pending).not.toHaveProperty("credits");
       expect(imageCalls()).toHaveLength(1);
       expect(getCallCount("releaseReservation")).toBe(1);
       expect(mockState.sessions.get("test-session")!.credits).toBeLessThan(1000);
@@ -1312,6 +1318,11 @@ describe("Image Generation API Credit Flow", () => {
         expect(status).toBe(200);
         // The provider reported $0.01: 2 credits of the 4 held.
         expect(result).toMatchObject({ creditsCost: 2, estimatedCreditsCost: 2, maximumCreditsCost: 4, quoteId: quote.quoteId, billingPolicyVersion: "accepted-maximum-v1", usedActualCost: true, credits: 998 });
+        // The request and its rendering packet must be durable together before the hold.
+        const writes = actionArgs("generationWrite");
+        expect(writes).toHaveLength(2);
+        expect(writes[0]).toMatchObject({ quoteId: quote.quoteId, renderingPacket: { promptVersion: LEAN_PROMPT_VERSION } });
+        expect(writes[1]).toMatchObject({ status: "succeeded", generationId: writes[0].generationId });
         expect(actionArgs("reserveCredits")).toMatchObject([{ amount: 4, costUsd: 0.04 }]);
         expect(actionArgs("deductCredits")).toMatchObject([{ amount: 4, actualAmount: 2 }]);
         expect(imageCalls()).toHaveLength(1);

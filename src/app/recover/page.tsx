@@ -1,8 +1,7 @@
 "use client";
-
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/csrf-constants";
+import { CSRF_HEADER_NAME, readCsrfToken } from "@/lib/csrf-constants";
 import { useGuestSession } from "@/context/guest-session-context";
 import { SiteHeader } from "@/components/site-header";
 
@@ -11,7 +10,6 @@ export default function RecoverPage() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-
   async function recover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || isLoading) return;
@@ -20,17 +18,14 @@ export default function RecoverPage() {
     try {
       const session = await fetch("/api/session", { method: "POST", credentials: "same-origin", cache: "no-store" });
       if (!session.ok) throw new Error("Unable to start a session. Please try again later.");
-      const csrf = document.cookie.split("; ").find((part) =>
-        part.startsWith(`${CSRF_COOKIE_NAME}=`))?.slice(CSRF_COOKIE_NAME.length + 1);
       const response = await fetch("/api/session/recover", {
         method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: { "Content-Type": "application/json", [CSRF_HEADER_NAME]: csrf ?? "" },
+        headers: { "Content-Type": "application/json", [CSRF_HEADER_NAME]: readCsrfToken() ?? "" },
         body: JSON.stringify({ code: code.trim() }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Recovery failed. Please try again.");
       setCode("");
-      // Reset all guest-auth subscriptions to the restored wallet.
       window.location.assign("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Recovery failed. Please try again.");
@@ -38,7 +33,6 @@ export default function RecoverPage() {
       setPending(false);
     }
   }
-
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <SiteHeader />
@@ -61,6 +55,5 @@ export default function RecoverPage() {
         </form>
         <Link href="/" className="inline-block underline">Return to Visibible</Link>
       </main>
-    </div>
-  );
+    </div>);
 }

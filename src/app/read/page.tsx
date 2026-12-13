@@ -5,7 +5,6 @@ import { Footer } from "@/components/footer";
 import { readerPath, viewableProseWorks } from "@/lib/works/reader-pages";
 
 export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "Library - Visibible",
   description: "Read the Bible and other classic books, illustrated as you go.",
@@ -38,6 +37,5 @@ export default async function LibraryPage() {
         </ul>
       </main>
       <Footer />
-    </div>
-  );
+    </div>);
 }

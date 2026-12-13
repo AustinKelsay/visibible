@@ -1,0 +1,318 @@
+{
+  "before": 3221,
+  "after": 3220,
+  "samples": [
+    {
+      "port": 3221,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 161,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 120,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 143.4,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 128.2,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 779.3,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 725.3,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 164.7,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 122,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 160,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 141.8,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 191.3,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 143,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 162.7,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 120.6,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 137.2,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 121.3,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 529.6,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 474.1,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 847.7,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 802.8,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 145.6,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 126.8,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 195.7,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 143.9,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 162.4,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 121.6,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 142,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 124.1,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 184.4,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 144.4,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 151.4,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 116.5,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 136.1,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 123,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 182.7,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 137.6,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 154.5,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 114.1,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 139.2,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 124,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3220,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 181.3,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 138.4,
+          "bytes": 5180
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/john/1/51",
+      "to": "/john/2/1",
+      "chapterMs": 142.9,
+      "data": [
+        {
+          "to": "john/2/1.json",
+          "ms": 115.3,
+          "bytes": 1705
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/genesis/1/31",
+      "to": "/genesis/2/1",
+      "chapterMs": 135.5,
+      "data": [
+        {
+          "to": "genesis/2/1.json",
+          "ms": 123.9,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "port": 3221,
+      "from": "/psalms/118/29",
+      "to": "/psalms/119/1",
+      "chapterMs": 174.7,
+      "data": [
+        {
+          "to": "psalms/119/1.json",
+          "ms": 137.5,
+          "bytes": 5180
+        }
+      ]
+    }
+  ]
+}

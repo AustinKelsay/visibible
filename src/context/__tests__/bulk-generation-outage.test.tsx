@@ -4,11 +4,11 @@
  * A chapter job meeting an image outage (#546): it pauses with the verse back in the queue, resumes under that verse's
  * next request id while every other verse keeps its own, and a job stopped while the request was out stays stopped.
  */
-import { act, useEffect, useSyncExternalStore } from "react";
+import { act, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { getFunctionName } from "convex/server";
 import { expect, it, vi } from "vitest";
-import { BulkGenerationProvider, useBulkGeneration } from "@/context/bulk-generation-context";
+import { mountBulk, type Controls } from "./mount-bulk";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const { store } = vi.hoisted(() => ({
@@ -91,12 +91,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@/context/session-context", () => ({ useSession: () => ({ sid: "guest", credits: 100 }) }));
 vi.mock("@/components/convex-client-provider", () => ({ useConvexEnabled: () => true }));
 
-let controls: ReturnType<typeof useBulkGeneration>;
-function Probe() {
-  const bulk = useBulkGeneration();
-  useEffect(() => { controls = bulk; }, [bulk]);
-  return null;
-}
+let controls: Controls;
 
 async function runFixture(check: (sent: string[], outage: () => void) => Promise<void>) {
   store.job = undefined;
@@ -121,7 +116,7 @@ async function runFixture(check: (sent: string[], outage: () => void) => Promise
   }), { status: 503 }));
   const root = createRoot(document.createElement("div"));
   try {
-    await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+    await mountBulk(root, value => { controls = value; });
     await act(async () => controls.startBulkGeneration({
       scope: { type: "chapters", count: 1 }, scopeLabel: "Genesis 1", estimatedTotalCredits: 4,
       queue, modelId: "test-model", aspectRatio: "16:9", resolution: "1K", translation: "web",

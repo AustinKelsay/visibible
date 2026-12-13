@@ -137,6 +137,31 @@ describe("the chapter contents read", () => {
     expect(tile).toMatchObject({ pictureCount: CONTENTS_COUNT_CAP, morePictures: true });
   });
 
+  it("reads an empty Psalm 119 once per verse, without searching each style again", async () => {
+    const { t } = setup();
+    const counter = { documents: 0, queries: 0 };
+    const tiles = await t.run(ctx => readChapterContents({ ...ctx, db: countingReader(ctx.db, counter) } as QueryCtx, {
+      verseIds: chapter(176, "psalms", 119), styles: ["classical", "watercolor", "fresco", "storybook"],
+    }));
+    expect(tiles).toHaveLength(176);
+    expect(tiles.every(tile => !tile.picture && !tile.pictureCount && !tile.hasVideo)).toBe(true);
+    expect(counter.queries).toBe(176);
+  });
+
+  it("reuses the counted images when the full history fits on a tile", async () => {
+    const { t, save } = setup();
+    const legacy = await save("genesis-1-1", "legacy", { createdAt: 40 });
+    await save("genesis-1-1", "classical", { createdAt: 20 });
+    await save("genesis-1-1", "watercolor");
+    const counter = { documents: 0, queries: 0 };
+    const [first] = await t.run(ctx => readChapterContents({ ...ctx, db: countingReader(ctx.db, counter) } as QueryCtx, {
+      verseIds: chapter(31), styles: ["classical", "watercolor"],
+    }));
+    expect(first).toMatchObject({ pictureCount: 3, picture: { id: legacy } });
+    expect(counter.documents).toBe(3);
+    expect(counter.queries).toBe(32); // 31 verse histories and one video check
+  });
+
   it("is bounded: the documents it reads do not grow with the number of saved pictures per verse", async () => {
     const readsFor = async (perVerse: number) => {
       const { t, save, video } = setup();
@@ -180,12 +205,13 @@ describe("the chapter contents read", () => {
 });
 
 /** A database reader that counts every document its queries and gets hand back. */
-function countingReader<T extends object>(target: T, counter: { documents: number }): T {
+function countingReader<T extends object>(target: T, counter: { documents: number; queries?: number }): T {
   return new Proxy(target, {
     get(object, key) {
       const value = Reflect.get(object, key, object);
       if (typeof value !== "function") return value;
       return (...args: unknown[]) => {
+        if (key === "query" && counter.queries !== undefined) counter.queries++;
         const result = value.apply(object, args);
         if (result instanceof Promise) {
           return result.then((found) => {

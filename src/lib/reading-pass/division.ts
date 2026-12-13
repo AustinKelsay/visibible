@@ -1,9 +1,6 @@
-/**
- * One reading-pass call per root division (a Bible book or a Holmes story), validated and
- * retried within bounds (#169): an empty result is retried with a coarser section target, and
- * invalid ranges (missing units, overlaps, inverted or out-of-order ranges, unknown ids) are
- * retried with the problems listed. Every attempt is kept as evidence.
- */
+// One reading-pass call per root division (a Bible book or a Holmes story), validated and retried within bounds (#169): an
+// empty result is retried with a coarser section target, and invalid ranges (missing units, overlaps, inverted or out-of-order
+// ranges, unknown ids) are retried with the problems listed.
 import type { ReferenceUnit, WorkReader } from "../work-input";
 import { DIVISION_SYSTEM, divisionOutputSchema, granularityInstruction, type DivisionOutput } from "./prompts";
 import { BudgetExceededError, parseModelJson, type TextModel, type TextModelResult } from "./model";
@@ -11,34 +8,19 @@ import { BudgetExceededError, parseModelJson, type TextModel, type TextModelResu
 export const DEFAULT_UNITS_PER_SECTION = 18;
 export const MAX_DIVISION_ATTEMPTS = 3;
 const COARSER_FACTOR = 1.5;
-
 export type DivisionAttempt = {
-  attempt: number;
-  unitsPerSection: number;
-  feedback: string | null;
-  result: TextModelResult | null;
-  error: string | null;
+  attempt: number; unitsPerSection: number; feedback: string | null; result: TextModelResult | null; error: string | null;
   problems: string[];
 };
 
 export type DivisionSection = {
-  firstUnitId: string;
-  lastUnitId: string;
-  title: string;
-  setting: string[];
-  onStage: Array<{ id: string; named: boolean }>;
+  firstUnitId: string; lastUnitId: string; title: string; setting: string[]; onStage: Array<{ id: string; named: boolean }>;
   mentionedOnly: string[];
 };
 
 export type DivisionReading = {
-  divisionId: string;
-  label: string;
-  unitCount: number;
-  characters: DivisionOutput["characters"];
-  locations: DivisionOutput["locations"];
-  sections: DivisionSection[];
-  brief: DivisionOutput["brief"];
-  attempts: DivisionAttempt[];
+  divisionId: string; label: string; unitCount: number; characters: DivisionOutput["characters"];
+  locations: DivisionOutput["locations"]; sections: DivisionSection[]; brief: DivisionOutput["brief"]; attempts: DivisionAttempt[];
 };
 
 export function rootDivisions(work: WorkReader) {
@@ -48,15 +30,10 @@ export function rootDivisions(work: WorkReader) {
     list.push(unit);
     groups.set(unit.rootDivisionId, list);
   }
-  return [...groups.entries()].map(([id, units]) => ({
-    id, units, label: work.work.divisions.find((d) => d.key === id)?.label ?? id,
-  }));
+  return [...groups.entries()].map(([id, units]) => ({ id, units, label: work.work.divisions.find((d) => d.key === id)?.label ?? id }));
 }
 
-/** The short id a unit carries inside its division's prompt: its id without the division prefix. */
-export function localUnitId(unit: ReferenceUnit): string {
-  return unit.id.slice(unit.rootDivisionId.length + 1);
-}
+export function localUnitId(unit: ReferenceUnit): string { return unit.id.slice(unit.rootDivisionId.length + 1); }
 
 export function divisionText(units: readonly ReferenceUnit[]): string {
   const lines: string[] = [];
@@ -84,11 +61,8 @@ export function divisionUserPrompt(work: WorkReader, division: { label: string; 
     "For an unknown cast id, use an existing entry only when it is the same individual or place, or define the missing entry from the supplied text. Never use undefined placeholder ids.";
 }
 
-function normalizeId(raw: string): string {
-  return raw.trim().replace(/^\[|\]$/g, "").replace(/:/g, "-");
-}
+function normalizeId(raw: string): string { return raw.trim().replace(/^\[|\]$/g, "").replace(/:/g, "-"); }
 
-/** Validate the model's sections against the division's units: coverage, order, no overlaps. */
 export function validateSections(output: DivisionOutput, units: readonly ReferenceUnit[]): { sections: DivisionSection[]; problems: string[] } {
   const problems: string[] = [];
   const byLocal = new Map(units.map((u, i) => [localUnitId(u), i]));
@@ -150,10 +124,7 @@ export function isNamedIn(text: string, character: { name: string; aliases: stri
 export async function readDivision(options: {
   work: WorkReader;
   division: { id: string; label: string; units: readonly ReferenceUnit[] };
-  model: TextModel;
-  unitsPerSection?: number;
-  maxAttempts?: number;
-  /** Called before each attempt; throwing stops the read (used for the spend budget). */
+  model: TextModel; unitsPerSection?: number; maxAttempts?: number;
   beforeCall?: (request: { system: string; user: string; expectedCompletionTokens: number }) => Promise<void>;
 }): Promise<DivisionReading> {
   const { work, division, model } = options;

@@ -140,7 +140,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/image-models")) {
       catalogRequests.push(url);
-      return json({ models: [{ id: DEFAULT_IMAGE_MODEL, creditsCost: 5, reservationCreditsCost: 10, estimatedCreditsByResolution: { "1K": 5 }, etaSeconds: 12 }] });
+      return json({ models: [{ id: DEFAULT_IMAGE_MODEL, name: "Google: Nano Banana 2.1", provider: "Google", creditsCost: 5, reservationCreditsCost: 10, estimatedCreditsByResolution: { "1K": 5 }, etaSeconds: 12 }] });
     }
     if (url === "/api/generate-video") {
       // Video generation is on, as it may be in production: a prose moment still offers no video.
@@ -191,6 +191,17 @@ describe("who may open a prose work", () => {
 });
 
 describe("a prose moment on the spread", () => {
+  it("can retry a missing picture even without a chapter of verses", async () => {
+    savedPictures = [{ id: "down-the-rabbit-hole-1:a", imageUrl: "https://img.test/alice-1.png", artStyle: "watercolor", createdAt: 1 }];
+    await openMoment("down-the-rabbit-hole-1");
+    const picture = () => container.querySelector<HTMLImageElement>('img[alt^="Picture of"]');
+    act(() => { picture()!.dispatchEvent(new Event("error")); });
+    expect(picture()).toBeNull();
+    const retry = [...container.querySelectorAll("button")].find(item => item.textContent === "Retry picture");
+    act(() => { retry!.click(); });
+    expect(picture()?.getAttribute("src")).toBe("https://img.test/alice-1.png");
+  });
+
   it("shows the moment's picture and its text on the words page, without Ask or a translation", async () => {
     savedPictures = [{ id: "down-the-rabbit-hole-1:a", imageUrl: "https://img.test/alice-1.png", artStyle: "watercolor", createdAt: 1 }];
     await openMoment("down-the-rabbit-hole-1");
@@ -308,6 +319,7 @@ describe("Look on a prose moment", () => {
   it("offers the work's art styles and text size, without translation", async () => {
     await openMoment("down-the-rabbit-hole-1");
     act(() => { container.querySelectorAll<HTMLButtonElement>('button[aria-label="Look"]')[0].click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     const look = container.querySelector('[role="dialog"][aria-label="Look"]')!;
     expect([...look.querySelectorAll('input[type="radio"]')].map((radio) => radio.getAttribute("aria-label"))).toEqual([
       "Ink & Watercolor", "Classical", "Fresco", "Small", "Medium", "Large",
@@ -326,6 +338,7 @@ describe("Contents on a prose moment", () => {
     ];
     await openMoment("down-the-rabbit-hole-3");
     act(() => { button("Down the Rabbit-Hole ¶3–4, Contents")!.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
 
     expect(contents()?.textContent).toContain("Alice’s Adventures in Wonderland");
     const divisions = contents()!.querySelector('[role="group"][aria-label="Chapter"]')!;
@@ -354,8 +367,10 @@ describe("the corner menu on a prose moment", () => {
     await openMoment("down-the-rabbit-hole-1");
     act(() => { button("Visibible menu")!.click(); });
     act(() => { buttonWithText(/^Advanced$/)!.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     const advanced = container.querySelector('[role="group"][aria-label="Advanced"]')!;
     expect(advanced.textContent).toContain("Image settings");
+    expect(advanced.textContent).toContain("Nano Banana 2.1");
     expect(advanced.textContent).not.toContain("Answering model");
     expect(advanced.textContent).not.toContain("Passage details");
   });

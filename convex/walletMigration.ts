@@ -6,8 +6,7 @@ import { summarizeGenerationSettlement } from "./sessions";
 export const backfillPendingHolds = internalMutation({
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const page = await ctx.db.query("creditLedger")
-      .withIndex("by_reason_createdAt", (q) => q.eq("reason", "reservation"))
+    const page = await ctx.db.query("creditLedger").withIndex("by_reason_createdAt", (q) => q.eq("reason", "reservation"))
       .paginate({ cursor: args.cursor ?? null, numItems: 50 });
     let updated = 0;
     let unlinkedReservations = 0;
@@ -16,9 +15,7 @@ export const backfillPendingHolds = internalMutation({
       if (row.pendingReservation !== undefined) continue;
       const entries = await ctx.db.query("creditLedger")
         .withIndex("by_generationId", (q) => q.eq("generationId", row.generationId).eq("sid", row.sid)).collect();
-      await ctx.db.patch(row._id, {
-        pendingReservation: summarizeGenerationSettlement(entries).state === "reserved",
-      });
+      await ctx.db.patch(row._id, { pendingReservation: summarizeGenerationSettlement(entries).state === "reserved" });
       updated++;
     }
     return { updated, unlinkedReservations, isDone: page.isDone, continueCursor: page.continueCursor };

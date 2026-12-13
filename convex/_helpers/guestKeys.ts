@@ -1,8 +1,7 @@
 /** Explicit public projection prevents RSA private parameters reaching clients. */
 export function parseGuestPublicKeys(raw: string) {
   const input: unknown = JSON.parse(raw);
-  if (!input || typeof input !== "object" || !("keys" in input) ||
-      !Array.isArray(input.keys) || !input.keys.length) {
+  if (!input || typeof input !== "object" || !("keys" in input) || !Array.isArray(input.keys) || !input.keys.length) {
     throw new Error("Guest verification keys are not configured");
   }
   const kids = new Set<string>();

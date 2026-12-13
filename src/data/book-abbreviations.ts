@@ -12,6 +12,4 @@ export const BOOK_ABBREVIATIONS: Record<string, string> = {
   "3JN": "3 John", JUD: "Jude", REV: "Rev",
 };
 
-export function bookAbbreviation(id: string, fallbackName: string): string {
-  return BOOK_ABBREVIATIONS[id] ?? fallbackName;
-}
+export function bookAbbreviation(id: string, fallbackName: string): string { return BOOK_ABBREVIATIONS[id] ?? fallbackName; }

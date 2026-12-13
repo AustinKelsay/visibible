@@ -1,0 +1,152 @@
+{
+  "comparison": "V3 after chapter read-ahead vs V3 after purchase and generation fixes",
+  "scope": "Outer totals include scripts, tests and Next configuration. App totals exclude tests and generated bindings. Logic counts emitted JS tokens, with repeated windows of 60 or more.",
+  "before": {
+    "files": 467,
+    "bytes": 3594785,
+    "lines": 65705,
+    "logic": {
+      "files": 259,
+      "tokens": 260774,
+      "repeated": 1146,
+      "window": 60,
+      "largest": [
+        [
+          "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+          103
+        ],
+        [
+          "convex/costs.ts \u2192 convex/costs.ts",
+          85
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+          80
+        ],
+        [
+          "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+          79
+        ],
+        [
+          "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+          78
+        ],
+        [
+          "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+          71
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/quotes.ts",
+          69
+        ],
+        [
+          "convex/analysis.ts \u2192 convex/schema.ts",
+          68
+        ],
+        [
+          "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+          68
+        ],
+        [
+          "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+          67
+        ],
+        [
+          "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+          66
+        ],
+        [
+          "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+          64
+        ],
+        [
+          "convex/sessions.ts \u2192 convex/sessions.ts",
+          63
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/schema.ts",
+          62
+        ],
+        [
+          "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+          62
+        ],
+        [
+          "convex/verseImages.ts \u2192 convex/verseImages.ts",
+          61
+        ]
+      ]
+    },
+    "app": {
+      "files": 260,
+      "bytes": 1664355,
+      "lines": 29519
+    }
+  },
+  "after": {
+    "files": 467,
+    "bytes": 3591122,
+    "lines": 65627,
+    "logic": {
+      "files": 259,
+      "tokens": 259640,
+      "repeated": 840,
+      "window": 60,
+      "largest": [
+        [
+          "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+          103
+        ],
+        [
+          "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+          78
+        ],
+        [
+          "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+          71
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/quotes.ts",
+          69
+        ],
+        [
+          "convex/analysis.ts \u2192 convex/schema.ts",
+          68
+        ],
+        [
+          "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+          68
+        ],
+        [
+          "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+          67
+        ],
+        [
+          "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+          66
+        ],
+        [
+          "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+          64
+        ],
+        [
+          "convex/sessions.ts \u2192 convex/sessions.ts",
+          63
+        ],
+        [
+          "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+          62
+        ],
+        [
+          "convex/verseImages.ts \u2192 convex/verseImages.ts",
+          61
+        ]
+      ]
+    },
+    "app": {
+      "files": 260,
+      "bytes": 1656903,
+      "lines": 29373
+    }
+  }
+}

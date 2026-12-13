@@ -19,6 +19,8 @@ vi.mock("@/lib/analytics", () => ({
   trackPaymentExpired: vi.fn(),
 }));
 
+vi.mock("qrcode", () => ({ default: { toDataURL: async () => "" } }));
+
 describe("purchase intent across retries", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -35,8 +37,8 @@ describe("purchase intent across retries", () => {
     invoiceAnswers = [];
     sentIntents = [];
     vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
-      if (url !== "/api/invoice") return Promise.resolve({ json: () => Promise.resolve({ models: [] }) } as Response);
-      sentIntents.push(JSON.parse(String(init?.body)).intentId);
+      if (!url.startsWith("/api/invoice")) return Promise.resolve({ json: () => Promise.resolve({ models: [] }) } as Response);
+      if (url === "/api/invoice") sentIntents.push(JSON.parse(String(init?.body)).intentId);
       return invoiceAnswers.shift()!();
     }));
     container = document.createElement("div");
@@ -47,6 +49,7 @@ describe("purchase intent across retries", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -58,6 +61,23 @@ describe("purchase intent across retries", () => {
   }
   const answer = (status: number, body: unknown) => () =>
     Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+  it("ignores a late payment response after cancelling and starting another purchase", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const invoice = (invoiceId: string) => answer(200, {
+      invoiceId, bolt11: invoiceId, expiresAt: Date.now() + 60_000, amountUsd: 3, amountSats: 1000, credits: 300,
+    });
+    let finish!: (response: Response) => void;
+    invoiceAnswers.push(invoice("first"), () => new Promise(resolve => { finish = resolve; }), invoice("second"));
+    await act(async () => root.render(<BuyCreditsModal />));
+    await click("Buy 300 Credits");
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    await click("Cancel and go back");
+    await click("Buy 300 Credits");
+    await act(async () => finish(Response.json({ status: "paid" })));
+    expect(document.body.textContent).toContain("Waiting for payment");
+    expect(document.body.textContent).toContain("second");
+  });
 
   it("keeps the intent until the server settles its outcome", async () => {
     await act(async () => root.render(<BuyCreditsModal />));
@@ -84,5 +104,46 @@ describe("purchase intent across retries", () => {
     // "Unresolved" ended the first intent, and "conflict" ended the second.
     expect(sentIntents[5]).not.toBe(sentIntents[0]);
     expect(sentIntents[6]).not.toBe(sentIntents[5]);
+  });
+
+  it("keeps polling past local expiry while a payment is settling and completes on late settlement", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    invoiceAnswers.push(
+      answer(200, {
+        invoiceId: "late-settle", bolt11: "lnbc-late", expiresAt: Date.now() + 2_000, amountUsd: 3, amountSats: 1000, credits: 300,
+      }),
+      answer(200, { status: "pending", settling: true }),
+      answer(200, { status: "paid" }),
+    );
+    await act(async () => root.render(<BuyCreditsModal />));
+    await click("Buy 300 Credits");
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.body.textContent).not.toContain("Invoice expired");
+    expect(document.body.textContent).not.toContain("Try Again");
+    expect(document.body.textContent).toContain("confirming settlement");
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.body.textContent).toContain("Payment Received!");
+  });
+
+  it("marks an invoice expired only after the server confirms expiry past the countdown", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    let resolveStatus!: (response: Response) => void;
+    invoiceAnswers.push(
+      answer(200, {
+        invoiceId: "really-expired", bolt11: "lnbc-expired", expiresAt: Date.now() + 2_000, amountUsd: 3, amountSats: 1000, credits: 300,
+      }),
+      () => new Promise(resolve => { resolveStatus = resolve; }),
+    );
+    await act(async () => root.render(<BuyCreditsModal />));
+    await click("Buy 300 Credits");
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.body.textContent).toContain("Checking final payment status");
+    expect(document.body.textContent).not.toContain("Invoice expired");
+    await act(async () => resolveStatus(Response.json({ status: "expired" })));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.body.textContent).toContain("Invoice expired. Please try again.");
   });
 });

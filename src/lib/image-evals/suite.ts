@@ -23,56 +23,36 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SUITE_TIERS = ["text", "image"] as const;
 export type SuiteTier = (typeof SUITE_TIERS)[number];
 export type Split = "dev" | "holdout";
-
 const workSchema = z.object({
   /** `convex`: the deployment's active analysis, read once into the run's snapshot. Otherwise a committed analysis fixture. */
   analysis: z.string().min(1),
   /** The styles the image tier renders this work in, in order; each must be one its brief offers. */
-  imageStyles: z.array(z.string().regex(SLUG)).min(1),
-  /** The work's consistency groups (ADR 0008), paired with `npm run evals:consistency -- pairs --groups <file>`. */
-  consistency: z.string().min(1),
+  imageStyles: z.array(z.string().regex(SLUG)).min(1), consistency: z.string().min(1),
 }).strict();
 
 const drawSchema = z.object({
-  work: z.string().regex(SLUG),
-  /** Names the draw in the seed and on its cases (`drawn`). */
-  label: z.string().regex(SLUG),
-  count: z.number().int().positive(),
+  work: z.string().regex(SLUG), label: z.string().regex(SLUG), count: z.number().int().positive(),
 }).strict();
 
 export const suiteConfigSchema = z.object({
   schemaVersion: z.literal(1),
-  /** The suite's identity: a baseline and a candidate must share it. Bump it when cases change. */
-  version: z.string().min(1),
-  seed: z.string().min(1),
-  holdoutShare: z.number().gt(0).lt(1),
-  works: z.record(z.string().regex(SLUG), workSchema),
-  draws: z.array(drawSchema),
+  /** The suite's identity: a baseline and a candidate must share it. */
+  version: z.string().min(1), seed: z.string().min(1), holdoutShare: z.number().gt(0).lt(1),
+  works: z.record(z.string().regex(SLUG), workSchema), draws: z.array(drawSchema),
   gate: z.object({
-    /** The largest rise in a fault's holdout rate, as a share of judged items, that still passes. */
     margin: z.number().gt(0).lt(1),
     /** A rise of this many items or fewer always passes, so one item never fails a small sample. */
     minItems: z.number().int().nonnegative(),
   }).strict(),
 }).strict();
 export type SuiteConfig = z.infer<typeof suiteConfigSchema>;
-
 const faultSchema = z.object({
-  id: z.string().regex(/^[a-z_]+$/),
-  label: z.string().min(1),
-  /** What the scorer answers `yes` or `no` to; `na` where it cannot apply. */
-  question: z.string().min(1),
-  /** Asked only for works whose depiction profile words subjects without form. */
-  effectsOnly: z.boolean().optional(),
-  /** Styles where it is recorded but is not a fault, such as Watercolor's soft edges (ADR 0006). */
-  acceptedIn: z.array(z.string().regex(SLUG)).optional(),
+  id: z.string().regex(/^[a-z_]+$/), label: z.string().min(1),
+  question: z.string().min(1), effectsOnly: z.boolean().optional(), acceptedIn: z.array(z.string().regex(SLUG)).optional(),
 }).strict();
 export const faultFileSchema = z.object({
-  schemaVersion: z.literal(1),
-  version: z.string().min(1),
-  /** Faults in a scene plan, judged against the moment's text. */
+  schemaVersion: z.literal(1), version: z.string().min(1),
   text: z.array(faultSchema).min(1),
-  /** Faults in a shown image, judged against its plan. */
   image: z.array(faultSchema).min(1),
 }).strict();
 export type FaultFile = z.infer<typeof faultFileSchema>;
@@ -103,16 +83,13 @@ export function drawFraction(seed: string, key: string): number {
   return parseInt(createHash("sha256").update(`${seed}\u0000${key}`).digest("hex").slice(0, 12), 16) / 2 ** 48;
 }
 
-/** The case's split: tuned cases are dev; every other case is drawn by the seed. */
 export function splitOf(config: Pick<SuiteConfig, "seed" | "holdoutShare">, c: Pick<EvalCase, "id" | "tuned">): Split {
   if (c.tuned) return "dev";
   return drawFraction(config.seed, `split:${c.id}`) < config.holdoutShare ? "holdout" : "dev";
 }
 
-/**
- * The units a draw picks, in draw order: positions in the work's units from the seed, skipping repeats and `exclude`
- * (units other cases already use). Deterministic, so the committed drawn cases can be replayed and checked.
- */
+// The units a draw picks, in draw order: positions in the work's units from the seed, skipping repeats and `exclude` (units
+// other cases already use). Deterministic, so the committed drawn cases can be replayed and checked.
 export function drawUnits(seed: string, label: string, units: readonly string[], count: number, exclude: ReadonlySet<string> = new Set()): string[] {
   if (units.length - exclude.size < count) throw new Error(`Draw ${label} asks for ${count} of ${units.length} units`);
   const picked: string[] = [];
@@ -125,11 +102,7 @@ export function drawUnits(seed: string, label: string, units: readonly string[],
 }
 
 export const tiersOf = (c: Pick<EvalCase, "tiers">): readonly SuiteTier[] => c.tiers ?? SUITE_TIERS;
-
-/** One case as the runner sees it. */
 export type SuiteCase = { caseId: string; work: string; unitId: string; reference: string; split: Split; tiers: readonly SuiteTier[]; styles: readonly string[] };
-
-/** The suite's cases for one tier: every case of a configured work that takes part in it. */
 export function suiteCases(config: SuiteConfig, cases: readonly EvalCase[], tier: SuiteTier): SuiteCase[] {
   const out: SuiteCase[] = [];
   const units = new Set<string>();
@@ -154,7 +127,6 @@ export function expectedHoldoutKeys(config: SuiteConfig, cases: readonly EvalCas
     .flatMap((c) => tier === "text" ? [`${c.caseId}/text`] : c.styles.map((style) => `${c.caseId}/${style}`));
 }
 
-/** The faults asked of one work in one tier and style. */
 export function faultsFor(faults: FaultFile, tier: SuiteTier, options: { effects: boolean }): Fault[] {
   return faults[tier].filter((f) => !f.effectsOnly || options.effects);
 }
@@ -189,37 +161,27 @@ export const ANSWERS = ["yes", "no", "na"] as const;
 export type Answer = (typeof ANSWERS)[number];
 export const VERDICTS = ["acceptable", "flawed", "uncertain"] as const;
 export type Verdict = (typeof VERDICTS)[number];
-
 const scoreSchema = z.object({
-  id: z.string().min(1),
-  faults: z.record(z.string(), z.enum(ANSWERS)),
-  overall: z.enum(VERDICTS),
-  notes: z.string(),
+  id: z.string().min(1), faults: z.record(z.string(), z.enum(ANSWERS)), overall: z.enum(VERDICTS), notes: z.string(),
 }).strict();
 export const scoreFileSchema = z.object({
-  scorer: z.string().min(1),
-  scoredBeforeUnblinding: z.literal(true),
-  scores: z.array(scoreSchema),
+  scorer: z.string().min(1), scoredBeforeUnblinding: z.literal(true), scores: z.array(scoreSchema),
 }).strict();
 /** The operator settles only disputed fields, so its faults may be partial and its verdict absent. */
 export const operatorFileSchema = z.object({
-  scorer: z.string().min(1),
-  scoredBeforeUnblinding: z.literal(true),
+  scorer: z.string().min(1), scoredBeforeUnblinding: z.literal(true),
   scores: z.array(z.object({ id: z.string().min(1), faults: z.record(z.string(), z.enum(ANSWERS)).optional(), overall: z.enum(VERDICTS).optional(), notes: z.string() }).strict()),
 }).strict();
 export type ScoreFile = z.infer<typeof scoreFileSchema>;
 export type OperatorFile = z.infer<typeof operatorFileSchema>;
 export type SettledScore = { faults: Record<string, Answer>; overall: Verdict };
 export type Dispute = { id: string; fields: string[] };
-
 /** `na` and `no` both mean "not a fault", so scorers who differ only there agree. */
 const agrees = (a: Answer, b: Answer) => a === b || (a !== "yes" && b !== "yes");
 const merged = (a: Answer, b: Answer): Answer => (a === b ? a : "no");
 
-/**
- * Two independent scorers' answers, settled: a field both agree on is adopted, a field they differ on takes the
- * operator's answer, and anything left is a dispute. Every item needs every fault from both scorers.
- */
+// Two independent scorers' answers, settled: a field both agree on is adopted, a field they differ on takes the operator's
+// answer, and anything left is a dispute.
 export function settleScores(items: ReadonlyArray<{ id: string; faults: readonly string[] }>, scorers: readonly ScoreFile[], operator?: OperatorFile) {
   if (scorers.length !== 2) throw new Error("Two independent scorers are needed");
   if (new Set(scorers.map((s) => s.scorer)).size !== 2) throw new Error("The two scorers must be different");
@@ -257,7 +219,6 @@ export function settleScores(items: ReadonlyArray<{ id: string; faults: readonly
 
 /** One judged item: a plan (text tier) or a shown image (image tier), or a refusal before either existed. */
 export type JudgedItem = { key: string; caseId: string; work: string; style: string | null; split: Split; refused: boolean; score: SettledScore | null };
-
 export type Rate = { yes: number; judged: number; rate: number | null };
 const rate = (yes: number, judged: number): Rate => ({ yes, judged, rate: judged ? yes / judged : null });
 
@@ -270,7 +231,6 @@ function faultPresent(fault: Fault, item: JudgedItem): boolean | null {
 }
 
 export type Summary = { items: number; refused: Rate; acceptable: Rate; faults: Record<string, Rate> };
-
 /** Refusals over all items; acceptability and each fault over the items that were judged for them. */
 export function summarize(items: readonly JudgedItem[], faults: readonly Fault[]): Summary {
   const judged = items.filter((i) => !i.refused && i.score);
@@ -288,7 +248,6 @@ export function summarize(items: readonly JudgedItem[], faults: readonly Fault[]
   return out;
 }
 
-/** Summaries overall and by work, style and split, for the report. */
 export function summarizeBy(items: readonly JudgedItem[], faults: readonly Fault[]) {
   const group = (key: (i: JudgedItem) => string | null) => {
     const groups = new Map<string, JudgedItem[]>();
@@ -301,15 +260,10 @@ export function summarizeBy(items: readonly JudgedItem[], faults: readonly Fault
 export type GateCheck = { measure: string; candidate: Rate; baseline: Rate; allowed: number; pass: boolean };
 export type GateResult = { pass: boolean; reasons: string[]; checks: GateCheck[] };
 
-/**
- * The per-fault gate on holdout items: refusals, every fault and the unacceptable share may each rise by at most
- * `max(margin × judged, minItems)` items over the baseline's rate. Fails closed on a different suite, unsettled
- * scores, or an expected holdout item (from the suite, not from either run) that either run has no result for.
- */
+// The per-fault gate on holdout items: refusals, every fault and the unacceptable share may each rise by at most `max(margin ×
+// judged, minItems)` items over the baseline's rate.
 export function evaluateSuiteGate(options: {
-  config: SuiteConfig; faults: readonly Fault[];
-  /** The tier's holdout keys from the frozen suite (expectedHoldoutKeys). */
-  expected: readonly string[];
+  config: SuiteConfig; faults: readonly Fault[]; expected: readonly string[];
   candidate: { suiteVersion: string; items: readonly JudgedItem[]; disputes: number };
   baseline: { suiteVersion: string; items: readonly JudgedItem[]; disputes: number };
 }): GateResult {

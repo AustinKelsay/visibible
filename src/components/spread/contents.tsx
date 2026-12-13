@@ -1,9 +1,9 @@
 "use client";
-
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
+import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { bundledBooks, bundledChapters, bundledPicture, illustratedChapters } from "@/lib/paintings";
+import { LocalVerses, ReaderLink as Link } from "./reader-navigation";
 import { useQuery } from "convex/react";
-import { AlertCircle, BookOpen, Check, ChevronDown, Clock, Layers, Loader2, Paintbrush, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Clock, Layers, Loader2, Paintbrush, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { useConvexEnabled } from "@/components/convex-client-provider";
 import { LayerPanel, useLayer } from "@/components/spread/layers";
@@ -17,65 +17,20 @@ import { BIBLE_BOOKS, BOOK_BY_SLUG, type BibleBook } from "@/data/bible-structur
 import { trackContentsOpened, trackVerseNavigation } from "@/lib/analytics";
 import { previewSource } from "@/lib/picture-source";
 import { bibleChapterPlaces, type ChapterPlace } from "@/components/spread/verse-marks";
-import { readableReference } from "@/lib/readable-reference";
 
-/** Where the reader is: the verse the spread shows. */
-export interface ContentsPlace {
-  bookSlug: string;
-  chapter: number;
-  verse: number;
-}
+export interface ContentsPlace { bookSlug: string; chapter: number; verse: number; }
 
-/**
- * The passage name in the dock, or the phone dock's Contents button: opens Contents, and focus returns here when it
- * closes.
- */
-export function ContentsButton({ reference, variant }: { reference: string; variant: "dock" | "phone" }) {
-  const { isOpen, toggle } = useLayer("contents");
-  const shared = {
-    type: "button" as const,
-    "aria-haspopup": "dialog" as const,
-    "aria-expanded": isOpen,
-    onClick: (event: React.MouseEvent<HTMLButtonElement>) => toggle(event.currentTarget),
-  };
-  const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-  if (variant === "phone") {
-    return (
-      <button {...shared} aria-label="Contents" className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/85 hover:bg-ink/10 ${focusRing}`}>
-        <BookOpen size={20} strokeWidth={1.5} />
-      </button>
-    );
-  }
-  return (
-    <button
-      {...shared}
-      aria-label={`${readableReference(reference)}, Contents`}
-      className={`inline-flex h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-ink/90 transition-colors duration-[var(--motion-fast)] hover:bg-ink/10 hover:text-ink ${focusRing}`}
-    >
-      <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" />
-      {readableReference(reference)}
-      <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" className="text-ink/(--quiet-60)" />
-    </button>
-  );
-}
-
-/**
- * Contents: the chapter as a wall of pictures, one tile per verse, with book and chapter pickers at the top. Choosing a
- * chapter shows its wall here; choosing a tile opens that verse. It is the spread's "contents" layer. For a prose work
- * (a work scope) it shows the work's divisions and their moments instead; `place` then numbers the division and the
- * moment in it, from 1.
- */
+// Contents: the chapter as a wall of pictures, one tile per verse, with book and chapter pickers at the top. For a prose work
+// (a work scope) it shows the work's divisions and their moments instead; `place` then numbers the division and the moment in
+// it, from 1.
 export function ContentsLayer(place: ContentsPlace) {
   const scope = useWorkScope();
   return (
-    <LayerPanel
-      id="contents"
-      label="Contents"
+    <LayerPanel id="contents" label="Contents"
       className="fixed inset-0 z-50 flex flex-col bg-reader-page text-ink outline-none md:inset-6 md:overflow-hidden md:rounded-[28px] md:border md:border-ink/10 md:bg-reader-sheet/95 md:shadow-[0_40px_120px_rgba(0,0,0,0.6)] md:backdrop-blur-2xl"
     >
       {scope ? <WorkContentsBody scope={scope} division={place.chapter} moment={place.verse} /> : <ContentsBody {...place} />}
-    </LayerPanel>
-  );
+    </LayerPanel>);
 }
 
 function ContentsBody(place: ContentsPlace) {
@@ -84,38 +39,28 @@ function ContentsBody(place: ContentsPlace) {
   const [shown, setShown] = useState({ bookSlug: place.bookSlug, chapter: place.chapter });
   const [choosingBook, setChoosingBook] = useState(false);
   const book = BOOK_BY_SLUG[shown.bookSlug];
+  const local = useContext(LocalVerses);
+  useEffect(() => { void local?.preload(shown.bookSlug, shown.chapter); }, [local, shown]);
   const currentBook = BOOK_BY_SLUG[place.bookSlug];
   const opened = useRef(false);
-
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
     trackContentsOpened({ book: currentBook.name, chapter: place.chapter, verse: place.verse, tier, hasCredits: credits > 0 });
   }, [currentBook.name, place.chapter, place.verse, tier, credits]);
-
   const onChoose = (targetUrl: string, staysHere = false) => {
     trackVerseNavigation({
-      book: currentBook.name,
-      chapter: place.chapter,
-      verse: place.verse,
-      direction: "jump",
-      source: "contents",
-      targetUrl,
-      tier,
-      hasCredits: credits > 0,
+      book: currentBook.name, chapter: place.chapter, verse: place.verse, direction: "jump", source: "contents",
+      targetUrl, tier, hasCredits: credits > 0,
     });
     // Leaving this spread counts as a turn, so Continuous play does not turn the page as well.
     if (!staysHere) noteTurnAway();
     close();
   };
-
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={keepArrowKeys}>
       <div className="flex items-center gap-3 px-5 pt-[max(1.25rem,var(--safe-area-inset-top))] md:px-10 md:pt-8">
-        <button
-          type="button"
-          aria-expanded={choosingBook}
-          aria-label={`${book.name}, choose a book`}
+        <button type="button" aria-expanded={choosingBook} aria-label={`${book.name}, choose a book`}
           onClick={() => setChoosingBook((open) => !open)}
           className="-ml-2 inline-flex min-w-0 items-center gap-2 rounded-xl px-2 py-1 font-serif text-4xl leading-tight text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ink md:text-5xl"
         >
@@ -125,10 +70,8 @@ function ContentsBody(place: ContentsPlace) {
         <span className="flex-1" />
         <CloseContents onClose={close} />
       </div>
-
       {choosingBook ? (
-        <BibleBookPicker
-          currentSlug={shown.bookSlug}
+        <BibleBookPicker currentSlug={shown.bookSlug}
           onChoose={(bookSlug) => {
             setShown({ bookSlug, chapter: 1 });
             setChoosingBook(false);
@@ -136,23 +79,94 @@ function ContentsBody(place: ContentsPlace) {
         />
       ) : (
         <>
-          <BibleChapterPicker
-            book={book}
-            chosen={shown.chapter}
-            onChoose={(chapter) => setShown({ bookSlug: shown.bookSlug, chapter })}
-          />
+          <IllustratedChapters onChoose={onChoose} />
+          <BibleChapterPicker book={book} chosen={shown.chapter}
+            onChoose={(chapter) => setShown({ bookSlug: shown.bookSlug, chapter })} />
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(2rem,var(--safe-area-inset-bottom))] md:px-10 md:pt-6">
-            <ChapterWall
-              places={bibleChapterPlaces(book.slug, shown.chapter, book.chapters[shown.chapter - 1] ?? 0)}
+            <ChapterWall places={bibleChapterPlaces(book.slug, shown.chapter, book.chapters[shown.chapter - 1] ?? 0)}
               paintable={{ book, chapter: shown.chapter }}
               current={shown.bookSlug === place.bookSlug && shown.chapter === place.chapter ? place.verse : null}
-              onChoose={onChoose}
-            />
+              onChoose={onChoose} />
           </div>
         </>
       )}
-    </div>
-  );
+    </div>);
+}
+
+type PickChapter = { onChoose: (url: string) => void };
+
+function IllustratedChapters({ onChoose }: PickChapter) {
+  const connected = useConvexEnabled();
+  return (
+    <nav aria-label="Illustrated chapters" className="mx-5 mt-3 grid max-h-28 shrink-0 grid-cols-2 items-center gap-2 overflow-y-auto pb-1 md:mx-10 md:grid-cols-4 short:max-h-14 phone-land:max-h-14 phone-land:grid-cols-4">
+      {connected ? <SavedShortcuts onChoose={onChoose} /> : illustratedChapters.map(({ slug, chapter, verses }) => {
+        const key = slug + "-" + chapter;
+        const picture = bundledPicture(key + "-" + verses[0]);
+        if (!picture) return null;
+        return <Shortcut key={key} slug={slug} chapter={chapter} verse={verses[0]} count={verses.length}
+          thumbnail={picture.thumbnailUrl} onChoose={onChoose} />;
+      })}
+    </nav>);
+}
+
+type ShortcutProps = PickChapter & { slug: string; chapter: number };
+
+function SavedShortcuts({ onChoose }: PickChapter) {
+  const { order } = usePictureStyles();
+  const books = useQuery(api.verseImages.getPaintedBooks, { styles: order });
+  return books?.map(slug => <BookShortcuts key={slug} slug={slug} onChoose={onChoose} />);
+}
+
+function BookShortcuts({ slug, onChoose }: PickChapter & { slug: string }) {
+  const { order } = usePictureStyles();
+  const chapters = useQuery(api.verseImages.getPaintedChapters, { book: slug, styles: order });
+  return chapters?.map(chapter => <ChapterPreview key={chapter} slug={slug} chapter={chapter} onChoose={onChoose} />);
+}
+
+// Only subscribe to chapter walls in or near the visible strip.
+function ChapterPreview(props: ShortcutProps) {
+  const slot = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (!slot.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { root: slot.current.parentElement, rootMargin: "160px" });
+    observer.observe(slot.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={slot} className="h-11 min-w-0">{visible && <SavedShortcut {...props} />}</div>;
+}
+
+function SavedShortcut(props: ShortcutProps) {
+  const { order } = usePictureStyles();
+  const { slug, chapter } = props;
+  const places = bibleChapterPlaces(slug, chapter, BOOK_BY_SLUG[slug].chapters[chapter - 1]);
+  const tiles = useQuery(api.verseImages.getChapterContents, { verseIds: places.map(p => p.verseId), styles: order });
+  const first = tiles?.findIndex(tile => Boolean(tile.picture));
+  if (first === undefined || first < 0 || !tiles) return null;
+  const picture = tiles[first].picture!;
+  return <Shortcut {...props} verse={first + 1} count={tiles.filter(tile => tile.picture).length} thumbnail={picture.thumbnailUrl} />;
+}
+
+function Shortcut({ slug, chapter, verse, count, thumbnail, onChoose }: ShortcutProps & {
+  verse: number; count: number; thumbnail: string | null;
+}) {
+  const url = `/${slug}/${chapter}/${verse}`;
+  const label = BOOK_BY_SLUG[slug].name + " " + chapter;
+  return (
+    <Link href={url} prefetch={false} onClick={event => {
+      if (!opensElsewhere(event)) onChoose(url);
+    }}
+      aria-label={`${label}, ${count} picture${count === 1 ? "" : "s"}`}
+      className="flex h-11 w-full min-w-0 items-center gap-2 rounded-lg bg-ink/5 py-1 pr-2 pl-1 text-sm text-ink hover:bg-ink/10">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {thumbnail && <img src={thumbnail} alt="" className="size-9 rounded-md object-cover" />}
+      <span className="truncate">{label}</span> <span aria-hidden="true" className="ml-auto text-xs text-ink/60">{count}</span>
+    </Link>);
 }
 
 // The arrow keys move the caret or do nothing here; they never turn the page under Contents.
@@ -162,21 +176,15 @@ function keepArrowKeys(event: KeyboardEvent<HTMLDivElement>) {
 
 function CloseContents({ onClose }: { onClose: () => void }) {
   return (
-    <button
-      type="button"
-      aria-label="Close contents"
-      onClick={onClose}
+    <button type="button" aria-label="Close contents" onClick={onClose}
       className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink/85 hover:bg-ink/15 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
     >
       <X size={20} strokeWidth={1.5} />
-    </button>
-  );
+    </button>);
 }
 
-/**
- * A prose work's Contents: its title, its divisions (by number, each named), and the chosen division's moments as a
- * wall of tiles. A prose work has no chapter painting job.
- */
+// A prose work's Contents: its title, its divisions (by number, each named), and the chosen division's moments as a wall of
+// tiles.
 function WorkContentsBody({ scope, division, moment }: { scope: WorkScope; division: number; moment: number }) {
   const { close } = useLayer("contents");
   const { tier, credits } = useSession();
@@ -187,13 +195,11 @@ function WorkContentsBody({ scope, division, moment }: { scope: WorkScope; divis
     () => (shownDivision?.moments ?? []).map((entry) => ({ verseId: entry.id, href: entry.href })),
     [shownDivision],
   );
-
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
     trackContentsOpened({ book: scope.title, chapter: division, verse: moment, tier, hasCredits: credits > 0 });
   }, [scope.title, division, moment, tier, credits]);
-
   const onChoose = (targetUrl: string, staysHere = false) => {
     trackVerseNavigation({
       book: scope.title, chapter: division, verse: moment, direction: "jump", source: "contents", targetUrl, tier, hasCredits: credits > 0,
@@ -202,7 +208,6 @@ function WorkContentsBody({ scope, division, moment }: { scope: WorkScope; divis
     if (!staysHere) noteTurnAway();
     close();
   };
-
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={keepArrowKeys}>
       <div className="flex items-center gap-3 px-5 pt-[max(1.25rem,var(--safe-area-inset-top))] md:px-10 md:pt-8">
@@ -211,33 +216,27 @@ function WorkContentsBody({ scope, division, moment }: { scope: WorkScope; divis
         <CloseContents onClose={close} />
       </div>
       <ChapterPicker
-        level={scope.level}
-        count={scope.divisions.length}
-        labels={scope.divisions.map((entry) => entry.label)}
-        chosen={shown}
-        onChoose={setShown}
-      />
+        level={scope.level} count={scope.divisions.length} labels={scope.divisions.map((entry) => entry.label)} chosen={shown}
+        onChoose={setShown} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(2rem,var(--safe-area-inset-bottom))] md:px-10 md:pt-6">
         <h3 className="mb-3 font-serif text-xl text-ink/85 md:mb-4 md:text-2xl">{shownDivision?.label}</h3>
         <ChapterWall places={places} current={shown === division ? moment : null} onChoose={onChoose} />
       </div>
-    </div>
-  );
+    </div>);
 }
 
 const NO_PAINTED: ReadonlySet<never> = new Set();
 
-/** A small dot (sized by `className`) on a chapter number or book name that has pictures, so the few painted places stand out. */
+// A small dot (sized by `className`) on a chapter number or book name that has pictures, so the few painted places stand out.
 function PaintedDot({ onInk = false, className = "" }: { onInk?: boolean; className?: string }) {
   return <span aria-hidden="true" className={`block shrink-0 rounded-full ${onInk ? "bg-reader-painted-on-ink" : "bg-reader-painted"} ${className}`} />;
 }
 
 type BookPickerProps = { currentSlug: string; onChoose: (slug: string) => void };
 
-/** The book list, with a dot on each book that has a picture in the reader's styles. */
 function BibleBookPicker(props: BookPickerProps) {
   const isConvexEnabled = useConvexEnabled();
-  return isConvexEnabled ? <PaintedBookPicker {...props} /> : <BookPicker {...props} painted={NO_PAINTED} />;
+  return isConvexEnabled ? <PaintedBookPicker {...props} /> : <BookPicker {...props} painted={bundledBooks} />;
 }
 
 function PaintedBookPicker(props: BookPickerProps) {
@@ -259,21 +258,13 @@ function BookPicker({ currentSlug, onChoose, painted }: BookPickerProps & { pain
       { title: "Old Testament", books: BIBLE_BOOKS.filter((book) => book.testament === "old") },
       { title: "New Testament", books: BIBLE_BOOKS.filter((book) => book.testament === "new") },
     ];
-
   return (
     <div className="flex min-h-0 flex-1 flex-col px-5 pt-4 md:px-10 md:pt-6">
-      <input
-        ref={field}
-        type="text"
-        enterKeyHint="go"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
+      <input ref={field} type="text" enterKeyHint="go" value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && matches[0]) onChoose(matches[0].slug);
         }}
-        placeholder="Find a book…"
-        aria-label="Find a book"
-        autoComplete="off"
+        placeholder="Find a book…" aria-label="Find a book" autoComplete="off"
         className="h-12 w-full max-w-md rounded-full border border-ink/10 bg-ink/[0.06] px-5 text-base text-ink placeholder:text-ink/(--quiet-40) focus:border-ink/30 focus:outline-none"
       />
       <div role="group" aria-label="Books" className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(2rem,var(--safe-area-inset-bottom))]">
@@ -284,8 +275,7 @@ function BookPicker({ currentSlug, onChoose, painted }: BookPickerProps & { pain
             <ul className="grid grid-cols-2 gap-x-4 sm:grid-cols-3 lg:grid-cols-5">
               {group.books.map((book) => (
                 <li key={book.slug}>
-                  <button
-                    type="button"
+                  <button type="button"
                     aria-current={book.slug === currentSlug ? "true" : undefined}
                     aria-label={painted.has(book.slug) ? `${book.name}, has pictures` : undefined}
                     onClick={() => onChoose(book.slug)}
@@ -300,8 +290,7 @@ function BookPicker({ currentSlug, onChoose, painted }: BookPickerProps & { pain
           </section>
         ))}
       </div>
-    </div>
-  );
+    </div>);
 }
 
 type BibleChapterPickerProps = { book: BibleBook; chosen: number; onChoose: (chapter: number) => void };
@@ -311,7 +300,7 @@ function BibleChapterPicker(props: BibleChapterPickerProps) {
   const isConvexEnabled = useConvexEnabled();
   return isConvexEnabled
     ? <PaintedChapterPicker {...props} />
-    : <ChapterPicker level="Chapter" count={props.book.chapters.length} chosen={props.chosen} onChoose={props.onChoose} />;
+    : <ChapterPicker level="Chapter" painted={bundledChapters(props.book.slug)} count={props.book.chapters.length} chosen={props.chosen} onChoose={props.onChoose} />;
 }
 
 function PaintedChapterPicker({ book, chosen, onChoose }: BibleChapterPickerProps) {
@@ -321,17 +310,10 @@ function PaintedChapterPicker({ book, chosen, onChoose }: BibleChapterPickerProp
   return <ChapterPicker level="Chapter" count={book.chapters.length} chosen={chosen} onChoose={onChoose} painted={painted} />;
 }
 
-/**
- * The chapter numbers of a Bible book, or a prose work's divisions by number (each named by its label, which shows as
- * the button's title). A number in `painted` has pictures and carries a dot.
- */
+// The chapter numbers of a Bible book, or a prose work's divisions by number (each named by its label, which shows as the
+// button's title).
 function ChapterPicker({ level, count, labels, chosen, onChoose, painted = NO_PAINTED }: {
-  /** The division's name in labels ("Chapter", "Story"). */
-  level: string;
-  count: number;
-  labels?: readonly string[];
-  chosen: number;
-  onChoose: (chapter: number) => void;
+  level: string; count: number; labels?: readonly string[]; chosen: number; onChoose: (chapter: number) => void;
   painted?: ReadonlySet<number>;
 }) {
   const pressed = useRef<HTMLButtonElement>(null);
@@ -340,7 +322,6 @@ function ChapterPicker({ level, count, labels, chosen, onChoose, painted = NO_PA
     // chapter that already fits leaves the row at its start instead of half-hiding chapter 1.
     pressed.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [count, chosen]);
-
   return (
     <div className="mt-3 flex items-center gap-4 pl-5 md:mt-5 md:pl-10">
       <span aria-hidden="true" className="shrink-0 text-[11px] font-medium uppercase tracking-[0.22em] text-ink/(--quiet-55)">{level}</span>
@@ -351,48 +332,36 @@ function ChapterPicker({ level, count, labels, chosen, onChoose, painted = NO_PA
           const label = labels?.[index];
           const hasPictures = painted.has(number);
           return (
-            <button
-              key={number}
-              ref={isShown ? pressed : undefined}
-              type="button"
+            <button key={number} ref={isShown ? pressed : undefined} type="button"
               aria-label={`${level} ${number}${label ? `, ${label}` : ""}${hasPictures ? ", has pictures" : ""}`}
-              title={label}
-              aria-pressed={isShown}
-              onClick={() => onChoose(number)}
+              title={label} aria-pressed={isShown} onClick={() => onChoose(number)}
               className={`relative inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full px-2 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${isShown ? "bg-ink font-semibold text-paper" : "bg-ink/[0.07] text-ink/80 hover:bg-ink/15"}`}
             >
               {number}
               {hasPictures ? <PaintedDot onInk={isShown} className="absolute bottom-[5px] h-[5px] w-[5px] left-1/2 -translate-x-1/2" /> : null}
-            </button>
-          );
+            </button>);
         })}
       </div>
-    </div>
-  );
+    </div>);
 }
 
 type Tile = {
   verseId: string;
   picture: { id: string; imageUrl: string; thumbnailUrl: string | null; artStyle: string } | null;
-  pictureCount: number;
-  morePictures: boolean;
-  hasVideo: boolean;
+  pictureCount: number; morePictures: boolean; hasVideo: boolean;
 };
 
 interface ChapterWallProps {
-  /** The chapter's verses, or a prose division's moments, in order. */
-  places: readonly ChapterPlace[];
-  /** A Bible chapter, whose unpainted verses can be painted in one job. A prose division has none. */
-  paintable?: { book: BibleBook; chapter: number };
-  /** The place the spread shows (from 1), when it is in this chapter. */
-  current: number | null;
-  /** `staysHere`: the reader stays on this spread (the current verse, or a click that opens another tab). */
+  places: readonly ChapterPlace[]; paintable?: { book: BibleBook; chapter: number }; current: number | null;
   onChoose: (targetUrl: string, staysHere?: boolean) => void;
 }
 
 function ChapterWall(props: ChapterWallProps) {
   const isConvexEnabled = useConvexEnabled();
-  return isConvexEnabled ? <SavedWall {...props} /> : <Wall {...props} tiles={undefined} />;
+  return isConvexEnabled ? <SavedWall {...props} /> : <Wall {...props} tiles={props.places.map(({ verseId }) => {
+    const picture = bundledPicture(verseId);
+    return { verseId, picture, pictureCount: picture ? 1 : 0, morePictures: false, hasVideo: false };
+  })} />;
 }
 
 function SavedWall(props: ChapterWallProps) {
@@ -414,15 +383,11 @@ function SavedWall(props: ChapterWallProps) {
         <ChapterPaint book={props.paintable.book} chapter={props.paintable.chapter} unpaintedVerses={toPaint} someInOtherStyles={inOtherStyles} />
       ) : null}
       <Wall {...props} tiles={tiles} jobStatus={jobStatus} chosen={chosen} />
-    </>
-  );
+    </>);
 }
 
 function Wall({ places, current, onChoose, tiles, jobStatus, chosen }: ChapterWallProps & {
-  tiles: Tile[] | undefined;
-  jobStatus?: ReadonlyMap<string, TileJobStatus>;
-  /** The chosen art style; a tile showing another style's picture says which. */
-  chosen?: string;
+  tiles: Tile[] | undefined; jobStatus?: ReadonlyMap<string, TileJobStatus>; chosen?: string;
 }) {
   const noun = useMomentWord() === "verse" ? "Verse" : "Passage";
   return (
@@ -431,44 +396,20 @@ function Wall({ places, current, onChoose, tiles, jobStatus, chosen }: ChapterWa
         const verse = index + 1;
         return (
           <li key={href}>
-            <VerseTile
-              noun={noun}
-              verse={verse}
-              href={href}
-              tile={tiles?.[index]}
-              loading={tiles === undefined}
-              isCurrent={verse === current}
-              job={jobStatus?.get(verseId)}
-              chosen={chosen}
-              onChoose={onChoose}
-            />
-          </li>
-        );
+            <VerseTile noun={noun} verse={verse} href={href} tile={tiles?.[index]} loading={tiles === undefined}
+              isCurrent={verse === current} job={jobStatus?.get(verseId)} chosen={chosen} onChoose={onChoose} />
+          </li>);
       })}
-    </ol>
-  );
+    </ol>);
 }
 
 const JOB_LABELS: Record<TileJobStatus, string> = {
-  queued: "queued",
-  generating: "painting",
-  completed: "just painted",
-  failed: "painting failed",
+  queued: "queued", generating: "painting", completed: "just painted", failed: "painting failed",
 };
 
 function VerseTile({ noun, verse, href, tile, loading, isCurrent, job, chosen, onChoose }: {
-  /** "Verse", or "Passage" for a prose moment. */
-  noun: string;
-  verse: number;
-  href: string;
-  tile: Tile | undefined;
-  loading: boolean;
-  isCurrent: boolean;
-  /** Where the verse stands in the reader's chapter painting job, when the job holds it. */
-  job?: TileJobStatus;
-  chosen?: string;
-  /** `staysHere`: the reader stays on this spread (the current verse, or a click that opens another tab). */
-  onChoose: (targetUrl: string, staysHere?: boolean) => void;
+  noun: string; verse: number; href: string; tile: Tile | undefined; loading: boolean;
+  isCurrent: boolean; job?: TileJobStatus; chosen?: string; onChoose: (targetUrl: string, staysHere?: boolean) => void;
 }) {
   const source = tile?.picture ? previewSource(tile.picture) : null;
   const unpainted = !loading && !source;
@@ -485,13 +426,8 @@ function VerseTile({ noun, verse, href, tile, loading, isCurrent, job, chosen, o
   const hasVideo = Boolean(source && tile?.hasVideo);
   const label = `${pictures}${otherStyle}${hasVideo ? ", has a video" : ""}`;
   const waiting = unpainted && (job === "queued" || job === "generating" || job === "failed");
-
   return (
-    <Link
-      href={href}
-      prefetch={false}
-      aria-label={label}
-      aria-current={isCurrent ? "page" : undefined}
+    <Link href={href} prefetch={false} aria-label={label} aria-current={isCurrent ? "page" : undefined}
       data-autofocus={isCurrent ? "" : undefined}
       onClick={(event) => onChoose(href, isCurrent || opensElsewhere(event))}
       className={`group relative block aspect-video overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
@@ -504,7 +440,6 @@ function VerseTile({ noun, verse, href, tile, loading, isCurrent, job, chosen, o
         <img src={source} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
       ) : null}
       {job === "generating" ? (
-        // A soft breathing light while the verse is being painted.
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-ink/[0.10] via-ink/[0.03] to-transparent motion-safe:animate-pulse" />
       ) : null}
       {waiting ? <TileJobMark status={job} /> : unpainted ? (
@@ -530,20 +465,16 @@ function VerseTile({ noun, verse, href, tile, loading, isCurrent, job, chosen, o
           {count}
         </span>
       ) : null}
-    </Link>
-  );
+    </Link>);
 }
 
 function TileJobMark({ status }: { status: TileJobStatus }) {
   const [Icon, text, tone] = status === "generating"
     ? [Loader2, "Painting", "text-ink/85"]
-    : status === "failed"
-      ? [AlertCircle, "Failed", "text-reader-alert/90"]
-      : [Clock, "Queued", "text-ink/(--quiet-50)"];
+    : status === "failed" ? [AlertCircle, "Failed", "text-reader-alert/90"] : [Clock, "Queued", "text-ink/(--quiet-50)"];
   return (
     <span aria-hidden="true" className={`absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium tracking-wide ${tone}`}>
       <Icon size={18} strokeWidth={1.5} className={status === "generating" ? "motion-safe:animate-spin" : undefined} />
       {text}
-    </span>
-  );
+    </span>);
 }

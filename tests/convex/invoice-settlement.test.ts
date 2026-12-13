@@ -75,13 +75,29 @@ describe("verified late Lightning purchases", () => {
       expect((await state()).invoice?.status).toBe("pending");
       expect((await state()).ledger).toHaveLength(0);
     });
-    it.each(["OPEN", "ACCEPTED", "CANCELED"] as const)(`${method} expires verified unpaid %s invoices without granting credits`, async (nodeState) => {
+    it.each(["OPEN", "CANCELED"] as const)(`${method} expires verified unpaid %s invoices without granting credits`, async (nodeState) => {
       await seed();
       vi.mocked(lookupLightningInvoiceState).mockResolvedValue(nodeState);
       const response = await handler(request(method), { params: Promise.resolve({ id: "purchase" }) });
       expect(response.status).toBe(method === "GET" ? 200 : 410);
       expect((await state()).invoice?.status).toBe("expired");
       expect((await state()).ledger).toHaveLength(0);
+    });
+    it(`${method} keeps an ACCEPTED payment pending past expiry and credits when it settles`, async () => {
+      await seed();
+      vi.mocked(lookupLightningInvoiceState).mockResolvedValueOnce("ACCEPTED").mockResolvedValueOnce("SETTLED");
+      const accepted = await handler(request(method), { params: Promise.resolve({ id: "purchase" }) });
+      expect(accepted.status).toBe(method === "GET" ? 200 : 402);
+      const acceptedBody = await accepted.json();
+      expect(acceptedBody.settling).toBe(true);
+      if (method === "GET") expect(acceptedBody.status).toBe("pending");
+      expect((await state()).invoice?.status).toBe("pending");
+      expect((await state()).ledger).toHaveLength(0);
+      const settled = await handler(request(method), { params: Promise.resolve({ id: "purchase" }) });
+      expect(settled.status).toBe(200);
+      expect((await state()).invoice?.status).toBe("paid");
+      expect((await state()).session).toMatchObject({ credits: 100, tier: "paid" });
+      expect((await state()).ledger).toHaveLength(1);
     });
   }
   it("stores the Lightning invoice's own expiry", async () => {

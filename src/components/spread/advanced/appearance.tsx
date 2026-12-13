@@ -1,5 +1,4 @@
 "use client";
-
 import { useId } from "react";
 import { Check } from "lucide-react";
 import { AdvancedItem } from "@/components/spread/advanced/item";
@@ -7,32 +6,22 @@ import { useSession } from "@/context/session-context";
 import { offerAdvancedSettings, setAdvancedSetting, useAdvancedSettings, type ReaderAppearance } from "@/lib/advanced-settings";
 import { trackPreferenceChanged } from "@/lib/analytics";
 
-// This item lets the reader choose it; without it the reader is dark.
 offerAdvancedSettings("appearance");
-
 const CHOICES: Array<{ value: ReaderAppearance; label: string }> = [
-  { value: "dark", label: "Dark" },
-  { value: "light", label: "Light" },
-  { value: "system", label: "Follow the system" },
+  { value: "dark", label: "Dark" }, { value: "light", label: "Light" }, { value: "system", label: "Follow the system" },
 ];
 
-/** Appearance: dark (the default), light, or as the system is set. The whole-picture view stays dark. */
 export function AppearanceItem() {
   const { appearance } = useAdvancedSettings();
   const { tier, credits } = useSession();
   const headingId = useId();
-
   return (
     <AdvancedItem title="Appearance" headingId={headingId}>
       <div role="radiogroup" aria-labelledby={headingId}>
         {CHOICES.map(({ value, label }) => {
           const isSelected = value === appearance;
           return (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
+            <button key={value} type="button" role="radio" aria-checked={isSelected}
               onClick={() => {
                 if (isSelected) return;
                 setAdvancedSetting("appearance", value);
@@ -42,10 +31,8 @@ export function AppearanceItem() {
             >
               <Check size={14} aria-hidden="true" className={`shrink-0 ${isSelected ? "" : "invisible"}`} />
               <span className="flex-1">{label}</span>
-            </button>
-          );
+            </button>);
         })}
       </div>
-    </AdvancedItem>
-  );
+    </AdvancedItem>);
 }

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "convex/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { answerPictureRead } from "./fake-picture-reads";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import renderVerse from "./verse-fixture";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/image-models";
 import { clearBibleApiCache, type Translation } from "@/lib/bible-api";
 import { trackPictureMenuOpened } from "@/lib/analytics";
@@ -18,14 +18,15 @@ import { trackPictureMenuOpened } from "@/lib/analytics";
 const push = vi.fn();
 const prefetch = vi.fn();
 let translation: Translation = "web";
+const VersePage = (request: Parameters<typeof renderVerse>[0]) => renderVerse(request, translation);
 let artStyle = "classical";
 let search = "";
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => translation }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push, prefetch, refresh: vi.fn() }),
-  usePathname: () => "/genesis/1/1",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(search),
 }));
 vi.mock("next/link", () => ({
@@ -180,6 +181,7 @@ const menuButton = (name: string | RegExp) => [...menu()!.querySelectorAll("butt
 
 async function openMenu() {
   await act(async () => { chip()!.click(); });
+  await act(async () => { await vi.dynamicImportSettled(); });
 }
 
 // John 1:5 has two Classical pictures, a Watercolor one, a Fresco one and one in a style the reader may not see.
@@ -310,6 +312,12 @@ describe("the picture menu", () => {
     await openVerse("john", "1", "5");
     expect(spreadPicture()?.getAttribute("src")).toBe("https://img.test/painted-another.png");
     expect(chip()?.getAttribute("aria-label")).toBe("Picture menu, Classical · 1 of 3");
+    await settle();
+    expect(quoteRequests).toHaveLength(1);
+    await openMenu();
+    await settle();
+    expect(quoteRequests).toHaveLength(2);
+    expect(menuButton(/^Paint another/)?.textContent).toContain("at most 4");
     expect(buyCredits).not.toHaveBeenCalled();
   });
 
@@ -350,6 +358,7 @@ describe("the picture menu", () => {
     await openMenu();
     act(() => { versions()[2].click(); });
     act(() => { menuButton("Report this picture")!.click(); });
+    await act(async () => vi.dynamicImportSettled());
 
     const form = container.querySelector<HTMLElement>('[role="dialog"][aria-label="Report this picture"]')!;
     expect(form).not.toBeNull();

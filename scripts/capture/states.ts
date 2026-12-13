@@ -13,7 +13,7 @@ import type { CaptureState } from "./plan";
  * and ¶5 not (llm/workflow/READER_CAPTURE.md).
  */
 export const READER_STATES: CaptureState[] = [
-  { name: "reading", path: "/john/1/5", steps: ["waitfor:img:Picture of John 1:5", "hover:css:article p:nth-of-type(2)"] },
+  { name: "reading", path: "/genesis/1/31", steps: ["waitfor:img:Picture of Genesis 1:31", "hover:css:article p:nth-of-type(2)"] },
   { name: "marks", path: "/john/1/14", steps: ["waitfor:img:Picture of John 1:14", "hover:css:article p:nth-of-type(2)"] },
   { name: "idle-faded", path: "/john/1/5", steps: ["waitfor:img:Picture of John 1:5", "wait:4200"] },
   { name: "long-verse", path: "/esther/8/9", steps: ["hover:css:article p:nth-of-type(2)", "scroll:2000"] },

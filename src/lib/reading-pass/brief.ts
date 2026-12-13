@@ -1,9 +1,6 @@
-/**
- * Draft the work brief from the divisions' drafts (#169, spec #165 §2): tone, depiction rules,
- * eras with section assignments, and an ordered style set proposed from the existing library
- * with reasons. The draft is converted to the brief file contract, reviewed for single-entry
- * details (routed to canon hints) and validated; validation failures are reported, never hidden.
- */
+// Draft the work brief from the divisions' drafts (#169, spec #165 §2): tone, depiction rules, eras with section assignments,
+// and an ordered style set proposed from the existing library with reasons. The draft is converted to the brief file contract,
+// reviewed for single-entry details (routed to canon hints) and validated; validation failures are reported, never hidden.
 import type { DivisionReading } from "./division";
 import type { MergedEntry, MergedSection } from "./merge";
 import { BRIEF_SYSTEM, briefOutputSchema, type BriefOutput } from "./prompts";
@@ -11,16 +8,10 @@ import { parseModelJson, type TextModel } from "./model";
 import { reviewDraftBrief, validateWorkBrief, SHARED_STYLES, type StyleLibrary, type WorkBrief, type CanonHint } from "../work-preparation";
 
 export type BriefDraft = {
-  brief: WorkBrief;
-  /** Why each offered style was proposed, in order. */
-  styleReasons: Array<{ styleId: string; reason: string }>;
-  /** Era id per section id (first unit id). */
-  sectionEras: Record<string, string>;
+  brief: WorkBrief; styleReasons: Array<{ styleId: string; reason: string }>; sectionEras: Record<string, string>;
   canonHints: CanonHint[];
   scopeIssues: ReturnType<typeof reviewDraftBrief>["scopeIssues"];
-  validationErrors: string[];
-  assignmentProblems: string[];
-  raw: BriefOutput;
+  validationErrors: string[]; assignmentProblems: string[]; raw: BriefOutput;
 };
 
 function slug(name: string) {
@@ -41,14 +32,8 @@ export function briefUserPrompt(options: { workTitle: string; workAuthor: string
 }
 
 export async function draftBrief(options: {
-  workId: string;
-  workTitle: string;
-  workAuthor: string;
-  readings: DivisionReading[];
-  sections: MergedSection[];
-  entries: MergedEntry[];
-  model: TextModel;
-  library?: StyleLibrary;
+  workId: string; workTitle: string; workAuthor: string; readings: DivisionReading[]; sections: MergedSection[];
+  entries: MergedEntry[]; model: TextModel; library?: StyleLibrary;
   beforeCall?: (request: { system: string; user: string; expectedCompletionTokens: number }) => Promise<void>;
 }): Promise<BriefDraft> {
   const library = options.library ?? SHARED_STYLES;
@@ -59,7 +44,6 @@ export async function draftBrief(options: {
   const parsed = parseModelJson(briefOutputSchema, result.content);
   if ("error" in parsed) throw new Error(`Brief draft failed: ${parsed.error}`);
   const raw = parsed.value;
-
   const eras = raw.eras.map((era) => ({ id: slug(era.name), label: era.name, people: era.people, dress: era.dress, buildingsAndObjects: era.buildings_and_objects, technology: era.technology }));
   const eraIdByName = new Map(raw.eras.map((era, i) => [era.name, eras[i].id]));
   const order = options.sections.map((s) => s.firstUnitId);
@@ -90,7 +74,6 @@ export async function draftBrief(options: {
       else sectionEras[id] = last;
     }
   }
-
   const known = new Set(library.styles.map((s) => s.id));
   const styleReasons = raw.style_set.filter((s) => known.has(s.style_id)).map((s) => ({ styleId: s.style_id, reason: s.reason }));
   const seen = new Set<string>();

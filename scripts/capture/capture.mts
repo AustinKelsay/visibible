@@ -1,10 +1,10 @@
 /**
  * Screenshot every reader state at desktop and phone size, from an app running on this machine (#436).
  *
- *   npm run capture:reader -- --base http://localhost:3000
+ *   npm run capture:reader -- --base http://127.0.0.1:3219
  *   npm run capture:reader -- --base http://localhost:3101 --only reading,marks --out output/captures/436
  *
- * Options: `--base` the app's origin (default CAPTURE_BASE_URL, else http://localhost:3000; only localhost is
+ * Options: `--base` the app's origin (default CAPTURE_BASE_URL, else http://127.0.0.1:3219; only localhost is
  * accepted), `--out` the folder (default output/captures, git-ignored), `--only` a comma-separated list of state
  * names, `--sizes desktop|phone|desktop,phone`, `--appearances dark|light|dark,light` (default both). The states are
  * listed in states.ts; pictures are written as `<state>-<size>.png` (dark) and `<state>-<size>-light.png`, and a state
@@ -17,7 +17,9 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { chromium, type BrowserContext, type Page } from "playwright-core";
+import { CSRF_COOKIE_NAME } from "@/lib/csrf-constants";
+import { launchCapture } from "./browser";
+import type { BrowserContext, Page } from "playwright-core";
 import {
   CAPTURE_APPEARANCES,
   CAPTURE_SIZES,
@@ -58,7 +60,7 @@ function inAppearance(state: StorageState | undefined, base: URL, appearance: Ca
 type Options = { base: URL; out: string; only: string[]; sizes: CaptureSize[]; appearances: CaptureAppearance[] };
 
 function parseArgs(argv: string[]): Options {
-  let base = process.env.CAPTURE_BASE_URL || "http://localhost:3000";
+  let base = process.env.CAPTURE_BASE_URL || "http://127.0.0.1:3219";
   let out = "output/captures";
   let only: string[] = [];
   let sizes: CaptureSize[] = ["desktop", "phone"];
@@ -199,8 +201,8 @@ async function signInAsOwner(page: Page, base: URL) {
   let answer = { status: 0, error: "Session required" };
   for (let attempt = 0; attempt < 20 && answer.error === "Session required"; attempt += 1) {
     await page.waitForTimeout(500);
-    answer = await page.evaluate(async (secret) => {
-      const csrf = document.cookie.split("; ").find((row) => row.startsWith("visibible_csrf="))?.split("=")[1];
+    answer = await page.evaluate(async ({ secret, cookie }) => {
+      const csrf = document.cookie.split("; ").find((row) => row.startsWith(cookie + "="))?.split("=")[1];
       if (!csrf) return { status: 0, error: "Session required" };
       const response = await fetch("/api/admin-login", {
         method: "POST",
@@ -209,7 +211,7 @@ async function signInAsOwner(page: Page, base: URL) {
       });
       const body = await response.json().catch(() => ({}));
       return { status: response.status, error: response.ok ? "" : String(body.error ?? "") };
-    }, password);
+    }, { secret: password, cookie: CSRF_COOKIE_NAME });
   }
   const status = answer.status;
   if (status !== 200) throw new Error(`Owner sign-in failed with ${status}: ${answer.error}`);
@@ -241,7 +243,7 @@ async function main() {
   mkdirSync(options.out, { recursive: true });
   console.log(`Capturing ${states.length} state(s) from ${options.base.origin} with ${executablePath}`);
 
-  const browser = await chromium.launch({ executablePath, headless: true });
+  const { browser, close } = await launchCapture(executablePath);
   let failed = 0;
   // One guest session for the whole run: /api/session allows only 10 new ones a minute. Owner-only states share a
   // second one, signed in as the owner, so the guest's states stay a guest's.
@@ -298,7 +300,7 @@ async function main() {
       }
     }
   } finally {
-    await browser.close();
+    await close();
   }
   if (failed) process.exitCode = 1;
 }

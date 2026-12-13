@@ -1,6 +1,4 @@
-/** OpenRouter catalog rates are USD per token, including emergency rates. */
 export type TokenPricing = { prompt?: string; completion?: string };
-
 type Decimal = { units: bigint; scale: number };
 const TEN = BigInt(10);
 
@@ -17,20 +15,9 @@ function decimal(value: string | undefined): Decimal | null {
   return { units, scale: Math.max(0, scale) };
 }
 
-/**
- * Calculate both provider USD and customer credits from one exact decimal sum.
- * Credits round once after the 25% markup ($0.01/credit, one-credit minimum).
- * Null means invalid/missing pricing or usage; known zero remains providerUsd=0.
- */
-export function quoteTokenUsage(
-  pricing: TokenPricing | undefined,
-  inputTokens: number,
-  outputTokens: number
+export function quoteTokenUsage(pricing: TokenPricing | undefined, inputTokens: number, outputTokens: number
 ): { providerUsd: number; credits: number } | null {
-  return quoteBillableUnits([
-    { price: pricing?.prompt, units: inputTokens },
-    { price: pricing?.completion, units: outputTokens },
-  ]);
+  return quoteBillableUnits([{ price: pricing?.prompt, units: inputTokens }, { price: pricing?.completion, units: outputTokens }]);
 }
 
 /** The exact USD sum of explicit billable units, as a fraction; null for invalid prices or units. */
@@ -48,10 +35,7 @@ function exactUsd(items: { price: string | undefined; units: number }[]): { nume
 /** A millionth of a credit: the unit chat charges are carried in (#493). */
 export const MICRO_CREDITS_PER_CREDIT = 1_000_000;
 
-/**
- * Credits for this usage after the 25% markup, in millionths of a credit rounded up once, with no one-credit minimum.
- * Chat carries the fraction on the session and takes whole credits as they add up (#493). Null when invalid.
- */
+/** Credits for this usage after the 25% markup, in millionths of a credit rounded up once, with no one-credit minimum. */
 export function quoteTokenMicroCredits(pricing: TokenPricing | undefined, inputTokens: number, outputTokens: number): number | null {
   const usd = exactUsd([{ price: pricing?.prompt, units: inputTokens }, { price: pricing?.completion, units: outputTokens }]);
   if (!usd) return null;
@@ -59,7 +43,6 @@ export function quoteTokenMicroCredits(pricing: TokenPricing | undefined, inputT
   return micro > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(micro);
 }
 
-/** Sum explicit billable units before the one final credit rounding. */
 export function quoteBillableUnits(items: { price: string | undefined; units: number }[]): { providerUsd: number; credits: number } | null {
   const usd = exactUsd(items);
   if (!usd) return null;

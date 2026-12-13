@@ -1,18 +1,14 @@
-/**
- * Owner corrections (#179, spec #165 §8): the operations behind the correction command, over the
- * Convex analysis module. Every edit writes an explicit owner version, names the version it
- * expected so a stale command is refused, and closes the checker attention for that record;
- * reader reports are never closed by an input change. Regeneration stays owner-funded and never
- * overwrites an owner version. Saved images are never touched.
- */
+// Owner corrections (#179, spec #165 §8): the operations behind the correction command, over the Convex analysis module. Every
+// edit writes an explicit owner version, names the version it expected so a stale command is refused, and closes the checker
+// attention for that record; reader reports are never closed by an input change. Regeneration stays owner-funded and never
+// overwrites an owner version. Saved images are never touched.
 import type { FunctionReference } from "convex/server";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { WorkInputs } from "./work-inputs";
 import { DEPICTION_MODES, depictionModeOf, effectsWordingFor, storedDepiction, symbolWordingFor, type DepictionMode, type DepictionProfile } from "./depiction";
 
 export type CastEntryAddition = {
-  workVersion: string; expectedGeneration: number; sectionId: string; expectedSectionVersion: string;
-  entryId: string; stageId: string; named?: boolean;
+  workVersion: string; expectedGeneration: number; sectionId: string; expectedSectionVersion: string; entryId: string; stageId: string; named?: boolean;
   entry: Extract<Doc<"analysisRecords">["payload"], { kind: "entry" }>;
 };
 
@@ -25,17 +21,13 @@ type AnalysisApi = {
   getWorkStatus: FunctionReference<"query">; getActiveRecord: FunctionReference<"query">; listRecordHistory: FunctionReference<"query">;
   listStaleDependents: FunctionReference<"query">; getReference: FunctionReference<"query">; listAttention: FunctionReference<"query">;
   correctRecord: FunctionReference<"mutation">; pinReference: FunctionReference<"mutation">;
-  addCastEntry: FunctionReference<"mutation">;
-  closeAttention: FunctionReference<"mutation">; closeAttentionFor: FunctionReference<"mutation">; wipeWork: FunctionReference<"mutation">;
-  /** Reader image reports (#180): one item with its messages and history. */
+  addCastEntry: FunctionReference<"mutation">; closeAttention: FunctionReference<"mutation">; closeAttentionFor: FunctionReference<"mutation">; wipeWork: FunctionReference<"mutation">;
   getAttentionItem: FunctionReference<"query">;
 };
 /** Functions outside the analysis module the commands need; the generated api object is a proxy, so it cannot be spread. */
 export type CorrectionExtras = { getImageProvenance?: FunctionReference<"query"> };
 export const READER_REPORT_DISPOSITIONS = Object.freeze(["source corrected", "isolated rendering error", "accepted limitation", "dismissed"]);
 export type ReportResolution = { disposition: string; correction?: { kind: string; recordId: string; version: string }; check?: string };
-
-/** `kind:recordId:version` as typed on the command line. */
 export function parseCorrectionLink(value: string) {
   const match = value.match(/^([a-z]+):(.+):([0-9a-f]{32})$/);
   if (!match) throw new Error(`--correction must be kind:recordId:version, got ${value}`);
@@ -45,11 +37,8 @@ export function parseCorrectionLink(value: string) {
 export const CHECKER_REASONS = Object.freeze(["sheet_failed", "style_reference_failed", "canon_note", "canon_check", "quote_check_failed", "unmatched_owner_edit"]);
 export const READER_REPORT_REASON = "reader_report";
 
-/**
- * The base of public image links (`<base>/image/<storageId>`). An explicit override wins; a `*.convex.cloud` URL maps to
- * its `*.convex.site` twin; a custom domain (production's api.visibible.com serves only the API) asks the deployment.
- * If the deployment cannot answer, there is no base: links are left out rather than pointed at an API-only domain.
- */
+// The base of public image links (`<base>/image/<storageId>`). If the deployment cannot answer, there is no base: links are
+// left out rather than pointed at an API-only domain.
 export async function resolveImageSiteUrl(convexUrl: string, env: { NOSTR_IMAGE_BASE_URL?: string; CONVEX_SITE_URL?: string }, askDeployment: () => Promise<string | null>): Promise<{ siteUrl: string | null; problem?: string }> {
   const override = env.NOSTR_IMAGE_BASE_URL || env.CONVEX_SITE_URL;
   if (override) return { siteUrl: override };
@@ -70,9 +59,15 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
   const query = <T>(ref: FunctionReference<"query">, args: Record<string, unknown>) => client.query(ref, { serverSecret, workId, ...args }) as Promise<T>;
   const mutate = <T>(ref: FunctionReference<"mutation">, args: Record<string, unknown>) => client.mutation(ref, { serverSecret, workId, ...args }) as Promise<T>;
   type Record_ = { kind: string; recordId: string; version: string; source: string; generation: number; payload: Record<string, unknown> };
-
+  async function saveEntry(recordId: string, payload: Record<string, unknown>, expectedVersion: string) {
+    const key = { kind: "entry", recordId };
+    const result = await mutate<{ version: string; changed: boolean }>(api.correctRecord, { ...key, payload, expectedVersion });
+    const { closed } = await mutate<{ closed: number }>(api.closeAttentionFor, { ...key, disposition: "source corrected" });
+    const staleDependents = await query<Array<{ kind: string; recordId: string }>>(api.listStaleDependents, key);
+    return { ...result, closedAttention: closed, staleDependents };
+  }
   return {
-    /** Source-check a missing entry before adding its canon and section assignment atomically. No model calls. */
+    /** Source-check a missing entry before adding its canon and section assignment atomically. */
     async addCastEntry(addition: CastEntryAddition, inputs: Pick<WorkInputs, "work" | "workVersion">) {
       if (inputs.work.work.id !== workId || inputs.workVersion !== addition.workVersion) throw new Error("Correction must use this work's exact imported reference text");
       const section = await query<Record_ | null>(api.getActiveRecord, { kind: "section", recordId: addition.sectionId });
@@ -91,7 +86,6 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       if (!assignedStageHasSectionQuote) throw new Error("The assigned stage needs a supporting quote inside this section");
       return mutate<{ changed: boolean; entryVersion: string; sectionVersion: string }>(api.addCastEntry, addition);
     },
-
     /** Open attention items with reason, state, latest activity and image links, checker items apart from reader reports. */
     async attention(status: "open" | "closed" = "open") {
       const items = await client.query(api.listAttention, { workId, status, serverSecret }) as Array<{ id: string; reason: string; kind?: string; recordId?: string; count: number; status: string; detail?: string; lastActivityAt: number; disposition?: string }>;
@@ -106,8 +100,6 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       }
       return rows;
     },
-
-    /** An entry's current version, history, references per stage, stale dependents and open attention. */
     async inspect(entryId: string) {
       const entry = await query<Record_ | null>(api.getActiveRecord, { kind: "entry", recordId: entryId });
       if (!entry) throw new Error(`No active entry ${entryId}`);
@@ -122,25 +114,17 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       const attention = (await this.attention()).filter((a) => a.recordId === entryId || a.recordId?.startsWith(`${entryId}:`));
       return { entry, history, references, stale, attention };
     },
-
-    /** Replace one stage's text with an owner version; other stages keep their text. */
     async editStage(entryId: string, stageId: string, text: string, expectedVersion?: string) {
       const entry = await query<Record_ | null>(api.getActiveRecord, { kind: "entry", recordId: entryId });
       if (!entry) throw new Error(`No active entry ${entryId}`);
       const stages = entry.payload.stages as Array<{ id: string; text: string; label?: string; quotes?: unknown }>;
       if (!stages.some((s) => s.id === stageId)) throw new Error(`Entry ${entryId} has no stage ${stageId}`);
       const payload = { ...entry.payload, stages: stages.map((s) => (s.id === stageId ? { ...s, text } : s)) };
-      const result = await mutate<{ version: string; changed: boolean }>(api.correctRecord, { kind: "entry", recordId: entryId, payload, expectedVersion: expectedVersion ?? entry.version });
-      const closed = await mutate<{ closed: number }>(api.closeAttentionFor, { kind: "entry", recordId: entryId, disposition: "source corrected" });
-      const stale = await query<Array<{ kind: string; recordId: string }>>(api.listStaleDependents, { kind: "entry", recordId: entryId });
-      return { ...result, closedAttention: closed.closed, staleDependents: stale };
+      return saveEntry(entryId, payload, expectedVersion ?? entry.version);
     },
-
-    /**
-     * Set how an entry may be depicted (ADR 0010) as an owner version of the entry: `form` draws it from its canon,
-     * `effects` never draws it, and `symbol` draws it only as its canon's non-human form; each of the last two needs the
-     * work's wording for that mode. The next image of each section that assigns it reads the new mode.
-     */
+    // Set how an entry may be depicted (ADR 0010) as an owner version of the entry: `form` draws it from its canon, `effects`
+    // never draws it, and `symbol` draws it only as its canon's non-human form; each of the last two needs the work's wording
+    // for that mode.
     async setDepiction(entryId: string, mode: string, depiction: DepictionProfile, expectedVersion?: string) {
       if (!(DEPICTION_MODES as readonly string[]).includes(mode)) throw new Error(`Depiction must be one of ${DEPICTION_MODES.join(", ")}, got ${mode}`);
       if (depiction.workId !== workId) throw new Error(`The depiction profile of ${depiction.workId} was given for ${workId}`);
@@ -152,16 +136,10 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       const payload: Record<string, unknown> = { ...entry.payload, ...storedDepiction(mode as DepictionMode) };
       // Only a symbol entry stores `depiction`; leaving the mode clears it.
       if (mode !== "symbol") delete payload.depiction;
-      const result = await mutate<{ version: string; changed: boolean }>(api.correctRecord, { kind: "entry", recordId: entryId, payload, expectedVersion: expectedVersion ?? entry.version });
-      const closed = await mutate<{ closed: number }>(api.closeAttentionFor, { kind: "entry", recordId: entryId, disposition: "source corrected" });
-      const stale = await query<Array<{ kind: string; recordId: string }>>(api.listStaleDependents, { kind: "entry", recordId: entryId });
-      return { ...result, previous, depiction: mode, closedAttention: closed.closed, staleDependents: stale };
+      return { ...await saveEntry(entryId, payload, expectedVersion ?? entry.version), previous, depiction: mode };
     },
-
-    /**
-     * Correct an entry's kind (character, location or object) as an owner version of the entry, such as a city the reading
-     * pass filed as a character. Only selected characters are named as people in image prompts. An object keeps one stage.
-     */
+    // Correct an entry's kind (character, location or object) as an owner version of the entry, such as a city the reading
+    // pass filed as a character.
     async setKind(entryId: string, kind: string, expectedVersion?: string) {
       const kinds = ["character", "location", "object"];
       if (!kinds.includes(kind)) throw new Error(`Kind must be one of ${kinds.join(", ")}, got ${kind}`);
@@ -171,16 +149,8 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       if (kind === "object" && stages.length > 1) throw new Error(`An object has one stage; ${entryId} has ${stages.length}`);
       const previous = String(entry.payload.entryKind);
       const payload = { ...entry.payload, entryKind: kind };
-      const result = await mutate<{ version: string; changed: boolean }>(api.correctRecord, { kind: "entry", recordId: entryId, payload, expectedVersion: expectedVersion ?? entry.version });
-      const closed = await mutate<{ closed: number }>(api.closeAttentionFor, { kind: "entry", recordId: entryId, disposition: "source corrected" });
-      const stale = await query<Array<{ kind: string; recordId: string }>>(api.listStaleDependents, { kind: "entry", recordId: entryId });
-      return { ...result, previous, entryKind: kind, closedAttention: closed.closed, staleDependents: stale };
+      return { ...await saveEntry(entryId, payload, expectedVersion ?? entry.version), previous, entryKind: kind };
     },
-
-    /**
-     * Remove a wrongly assigned cast member from one section as an owner version of the section. The entry and its
-     * other sections are untouched; the section's next image reads the new cast.
-     */
     async removeCast(sectionId: string, entryId: string, expectedVersion?: string) {
       const section = await query<Record_ | null>(api.getActiveRecord, { kind: "section", recordId: sectionId });
       if (!section || section.payload.kind !== "section") throw new Error(`No current section ${sectionId}`);
@@ -190,12 +160,9 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       const result = await mutate<{ version: string; changed: boolean; previousVersion: string }>(api.correctRecord, { kind: "section", recordId: sectionId, payload, expectedVersion: expectedVersion ?? section.version });
       return { ...result, removed: entryId, cast: payload.cast.map((member) => member.entryId) };
     },
-
     async pin(kind: "sheet" | "styleReference", recordId: string, pinned: boolean) {
       return mutate<{ pinned: boolean }>(api.pinReference, { kind, recordId, pinned });
     },
-
-    /** Reader image reports with count, latest activity and the image's URL, style and source. */
     async reports(status: "open" | "closed" = "open") {
       const items = (await this.attention(status)).filter((a) => a.reason === READER_REPORT_REASON);
       const rows = [];
@@ -207,8 +174,8 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       }
       return rows;
     },
-
-    /** One report in full: every message with its time, the lifecycle, the last closure, and the image's resolved provenance (unknown for legacy images). */
+    // One report in full: every message with its time, the lifecycle, the last closure, and the image's resolved provenance
+    // (unknown for legacy images).
     async report(id: string) {
       const item = await client.query(api.getAttentionItem, { serverSecret, id }) as { reason: string; recordId?: string; reports?: unknown[]; history?: unknown[]; closure?: unknown } | null;
       if (!item) throw new Error(`No attention item ${id}`);
@@ -216,27 +183,20 @@ export function createCorrections(client: CorrectionClient, api: AnalysisApi, wo
       const image = extras.getImageProvenance && item.recordId ? await client.query(extras.getImageProvenance, { serverSecret, imageId: item.recordId }) : null;
       return { item, image: image ?? null };
     },
-
-    /** Close a reader report with one disposition; "source corrected" needs the corrected version and a check. */
     async resolve(id: string, resolution: ReportResolution) {
       if (!READER_REPORT_DISPOSITIONS.includes(resolution.disposition)) throw new Error(`disposition must be one of: ${READER_REPORT_DISPOSITIONS.join(", ")}`);
       return client.mutation(api.closeAttention, { serverSecret, id, disposition: resolution.disposition, ...(resolution.correction ? { correction: resolution.correction } : {}), ...(resolution.check ? { check: resolution.check } : {}) }) as Promise<{ closed: boolean }>;
     },
-
     async dismiss(id: string, disposition = "dismissed") {
       // closeAttention is keyed by the item id alone, so it takes no work id.
       return client.mutation(api.closeAttention, { serverSecret, id, disposition }) as Promise<{ closed: boolean }>;
     },
-
-    /** Mark a redone or corrected record's checker items closed; reader reports stay open. */
     async settleAttention(kind: "sheet" | "styleReference" | "entry", recordId: string) {
       return mutate<{ closed: number }>(api.closeAttentionFor, { kind, recordId, disposition: "source corrected" });
     },
-
     async wipe(options: { includingOwner: boolean }) {
       return mutate<{ records: number; ownerKept: number; generations: number; references: number; attention: number }>(api.wipeWork, { confirmation: workId, includingOwner: options.includingOwner });
     },
-
     status() {
       return query<{ ready: boolean; reasons: string[]; activeGeneration: number | null }>(api.getWorkStatus, {});
     },

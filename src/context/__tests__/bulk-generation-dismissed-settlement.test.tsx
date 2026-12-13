@@ -5,10 +5,10 @@
  * reply starts no sync for the next chapter, so that chapter's failed progress write keeps its 5 s wait and its limit.
  */
 import { getFunctionName } from "convex/server";
-import { act, useEffect, useSyncExternalStore } from "react";
+import { act, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { BulkGenerationProvider, useBulkGeneration } from "@/context/bulk-generation-context";
+import { mountBulk, type Controls } from "./mount-bulk";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -114,16 +114,11 @@ it("a dismissed chapter's late settlement preserves the next chapter's progress 
   vi.spyOn(window, "clearTimeout").mockImplementation(((id?: number) => {
     if (!retries.delete(Number(id))) nativeClearTimeout(id);
   }) as typeof window.clearTimeout);
-  let bulk!: ReturnType<typeof useBulkGeneration>;
-  function Probe() {
-    const value = useBulkGeneration();
-    useEffect(() => { bulk = value; });
-    return null;
-  }
+  let bulk!: Controls;
   const root = createRoot(document.createElement("div"));
 
   try {
-    await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+    await mountBulk(root, value => { bulk = value; });
     await act(async () => publish("old", "active"));
     expect(io.mutate).toHaveBeenCalledWith("reconcileInterrupted", { sid: "guest", id: "old" });
     // A second client stops Old and paints New, but New's final counters fail to save.

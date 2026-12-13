@@ -1,0 +1,789 @@
+{
+  "comparison": "V3 before and after the reader performance pass",
+  "browser": "Ardia",
+  "order": [
+    "before",
+    "after",
+    "after",
+    "before"
+  ],
+  "batchesPerLane": 3,
+  "viewport": [
+    390,
+    844
+  ],
+  "reducedMotion": true,
+  "chatQuote": "same local guest quote fixture",
+  "mobile": {
+    "cpuSlowdown": 4,
+    "downloadBytesPerSecond": 200000,
+    "uploadBytesPerSecond": 93750,
+    "latencyMs": 100,
+    "route": "/john/1/5",
+    "chapter": "/john/1/51 to /john/2/1"
+  },
+  "scriptBudgetRoute": "/john/1/6",
+  "routeInventory": [
+    "/",
+    "/.well-known/lnurlp/[username]",
+    "/.well-known/nostr.json",
+    "/404",
+    "/[book]/[chapter]/[verse]",
+    "/about",
+    "/api-docs",
+    "/api/admin-login",
+    "/api/chat",
+    "/api/chat-models",
+    "/api/chat/quote",
+    "/api/convex-token",
+    "/api/feedback",
+    "/api/generate-image",
+    "/api/generate-image/quote",
+    "/api/generate-video",
+    "/api/health",
+    "/api/image-models",
+    "/api/invoice",
+    "/api/invoice/[id]",
+    "/api/local-ask",
+    "/api/metrics",
+    "/api/public/images",
+    "/api/public/images/books",
+    "/api/public/images/books/[book]/chapters",
+    "/api/public/images/chapters/[book]/[chapter]",
+    "/api/public/images/verses/[book]/[chapter]/[verse]",
+    "/api/public/images/verses/[book]/[chapter]/[verse]/images",
+    "/api/rate-limit-status",
+    "/api/readiness",
+    "/api/session",
+    "/api/session/recover",
+    "/api/version",
+    "/apple-icon.png",
+    "/favicon.ico",
+    "/icon.png",
+    "/read",
+    "/read/[work]",
+    "/read/[work]/[moment]",
+    "/recover",
+    "/sitemap.xml",
+    "/verse/[number]"
+  ],
+  "withBackendConfiguredGzip": 142490,
+  "before": {
+    "metrics": {
+      "largestPaintMs": 1028.0,
+      "layoutShift": 0.0,
+      "firstPaintMs": 1028.0,
+      "loadMs": 2346.8,
+      "js": 196116.0,
+      "css": 18625.0,
+      "html": 10622.0,
+      "total": 322479.0,
+      "lookMs": 370.15,
+      "chapterMs": 154.15,
+      "turnMs": 6.5,
+      "turnP90Ms": 7.9,
+      "gzip": 195663,
+      "sourceLines": 29818,
+      "sourceBytes": 1685955,
+      "tokens": 265394,
+      "repeated": 3637
+    },
+    "mobileVisits": [
+      {
+        "largestPaintMs": 1252,
+        "layoutShift": 0,
+        "firstPaintMs": 1252,
+        "loadMs": 2625.2,
+        "js": 196116,
+        "css": 18625,
+        "html": 10622,
+        "total": 322479,
+        "lookMs": 392.2,
+        "chapterMs": 175.2
+      },
+      {
+        "largestPaintMs": 1044,
+        "layoutShift": 0,
+        "firstPaintMs": 1044,
+        "loadMs": 2242.7,
+        "js": 196116,
+        "css": 18625,
+        "html": 10622,
+        "total": 322479,
+        "lookMs": 348.9,
+        "chapterMs": 153
+      },
+      {
+        "largestPaintMs": 1180,
+        "layoutShift": 0,
+        "firstPaintMs": 1180,
+        "loadMs": 3265.9,
+        "js": 196116,
+        "css": 18625,
+        "html": 10622,
+        "total": 322479,
+        "lookMs": 400,
+        "chapterMs": 155.3
+      },
+      {
+        "largestPaintMs": 1012,
+        "layoutShift": 0,
+        "firstPaintMs": 1012,
+        "loadMs": 2234.9,
+        "js": 196116,
+        "css": 18625,
+        "html": 10622,
+        "total": 322479,
+        "lookMs": 391.4,
+        "chapterMs": 161.1
+      },
+      {
+        "largestPaintMs": 972,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 972,
+        "loadMs": 2450.9,
+        "js": 196116,
+        "css": 18625,
+        "html": 10622,
+        "total": 322479,
+        "lookMs": 336.4,
+        "chapterMs": 147.9
+      },
+      {
+        "largestPaintMs": 880,
+        "layoutShift": 0,
+        "firstPaintMs": 880,
+        "loadMs": 2071,
+        "js": 196116,
+        "css": 18625,
+        "html": 10622,
+        "total": 322479,
+        "lookMs": 328.4,
+        "chapterMs": 147.3
+      }
+    ],
+    "turnVisits": [
+      {
+        "js": 196116,
+        "requests": 0,
+        "ms": [
+          5.7,
+          4.9,
+          5.2,
+          4.6,
+          8.6,
+          5.6,
+          8.7,
+          6.4,
+          7.5,
+          6.6,
+          6.6,
+          7.4,
+          7.1,
+          7,
+          6.4,
+          7.1,
+          6.1,
+          7.6,
+          6.5,
+          5.2
+        ]
+      },
+      {
+        "js": 196116,
+        "requests": 0,
+        "ms": [
+          6,
+          5.1,
+          4.9,
+          5.9,
+          5.2,
+          8.8,
+          6.8,
+          6.4,
+          7,
+          6.8,
+          7,
+          8.8,
+          6.1,
+          6.8,
+          6.4,
+          7.5,
+          5.6,
+          7.9,
+          6.8,
+          6.6
+        ]
+      },
+      {
+        "js": 196116,
+        "requests": 0,
+        "ms": [
+          8.7,
+          5.5,
+          6.4,
+          8.4,
+          8.5,
+          5,
+          5.9,
+          5.2,
+          7,
+          4.6,
+          5.3,
+          5.9,
+          6.3,
+          6,
+          4.9,
+          4.9,
+          6.1,
+          5.9,
+          4.7,
+          5.8
+        ]
+      },
+      {
+        "js": 196116,
+        "requests": 0,
+        "ms": [
+          6.1,
+          5.8,
+          4.7,
+          4.6,
+          7,
+          5.7,
+          7.3,
+          6.7,
+          4.3,
+          4.4,
+          6.3,
+          6.9,
+          7.3,
+          6.1,
+          6.5,
+          6.5,
+          6.9,
+          7.5,
+          7.6,
+          5
+        ]
+      },
+      {
+        "js": 196116,
+        "requests": 0,
+        "ms": [
+          6.1,
+          6.1,
+          6,
+          4.9,
+          8,
+          5.1,
+          7.3,
+          6.5,
+          7.2,
+          6.8,
+          7.5,
+          6.3,
+          5.6,
+          6.9,
+          7.3,
+          5.8,
+          6.2,
+          8.6,
+          6.5,
+          6.8
+        ]
+      },
+      {
+        "js": 196116,
+        "requests": 0,
+        "ms": [
+          8.4,
+          6.2,
+          7.4,
+          6.9,
+          7,
+          5.6,
+          8.9,
+          5.7,
+          7.8,
+          7.3,
+          6.6,
+          7,
+          7.5,
+          6.5,
+          6.7,
+          7.8,
+          8,
+          6.8,
+          6.2,
+          7.8
+        ]
+      }
+    ],
+    "logic": {
+      "files": 254,
+      "tokens": 265394,
+      "repeated": 3637,
+      "window": 60,
+      "largest": [
+        [
+          "convex/sessions.ts \u2192 convex/sessions.ts",
+          445
+        ],
+        [
+          "convex/schema.ts \u2192 convex/verseImages.ts",
+          379
+        ],
+        [
+          "convex/verseImages.ts \u2192 convex/verseImages.ts",
+          328
+        ],
+        [
+          "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+          227
+        ],
+        [
+          "convex/feedback.ts \u2192 convex/schema.ts",
+          200
+        ],
+        [
+          "convex/cleanup.ts \u2192 convex/cleanup.ts",
+          198
+        ],
+        [
+          "src/lib/engine/corrections.ts \u2192 src/lib/engine/corrections.ts",
+          169
+        ],
+        [
+          "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+          149
+        ],
+        [
+          "src/lib/engine/reference-adapters.ts \u2192 src/lib/image-evals/adapters.ts",
+          130
+        ],
+        [
+          "convex/invoices.ts \u2192 convex/invoices.ts",
+          113
+        ],
+        [
+          "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+          103
+        ],
+        [
+          "convex/costs.ts \u2192 convex/costs.ts",
+          85
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+          80
+        ],
+        [
+          "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+          79
+        ],
+        [
+          "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+          78
+        ],
+        [
+          "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+          74
+        ],
+        [
+          "convex/guestAuth.ts \u2192 convex/sessions.ts",
+          72
+        ],
+        [
+          "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+          71
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+          70
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/quotes.ts",
+          69
+        ],
+        [
+          "convex/analysis.ts \u2192 convex/schema.ts",
+          68
+        ],
+        [
+          "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+          68
+        ],
+        [
+          "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+          67
+        ],
+        [
+          "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+          66
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+          64
+        ]
+      ]
+    }
+  },
+  "after": {
+    "metrics": {
+      "largestPaintMs": 974.0,
+      "layoutShift": 0.00229,
+      "firstPaintMs": 974.0,
+      "loadMs": 1731.25,
+      "js": 142487.0,
+      "css": 18292.0,
+      "html": 10314.0,
+      "total": 245101.0,
+      "lookMs": 174.4,
+      "chapterMs": 182.4,
+      "turnMs": 6.6,
+      "turnP90Ms": 8.2,
+      "gzip": 142471,
+      "sourceLines": 29515,
+      "sourceBytes": 1667565,
+      "tokens": 261817,
+      "repeated": 2083
+    },
+    "mobileVisits": [
+      {
+        "largestPaintMs": 928,
+        "layoutShift": 0,
+        "firstPaintMs": 928,
+        "loadMs": 1665.5,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 168.3,
+        "chapterMs": 177.2
+      },
+      {
+        "largestPaintMs": 1020,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 1020,
+        "loadMs": 2078.7,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 164,
+        "chapterMs": 663.3
+      },
+      {
+        "largestPaintMs": 1024,
+        "layoutShift": 0,
+        "firstPaintMs": 1024,
+        "loadMs": 1797,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 182.7,
+        "chapterMs": 424.5
+      },
+      {
+        "largestPaintMs": 1852,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 1852,
+        "loadMs": 2535.4,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 1950,
+        "chapterMs": 187.6
+      },
+      {
+        "largestPaintMs": 920,
+        "layoutShift": 0.00229,
+        "firstPaintMs": 920,
+        "loadMs": 1628.1,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 163,
+        "chapterMs": 144.1
+      },
+      {
+        "largestPaintMs": 820,
+        "layoutShift": 0.00255,
+        "firstPaintMs": 820,
+        "loadMs": 1566.3,
+        "js": 142487,
+        "css": 18292,
+        "html": 10314,
+        "total": 245101,
+        "lookMs": 180.5,
+        "chapterMs": 145.9
+      }
+    ],
+    "turnVisits": [
+      {
+        "js": 142487,
+        "requests": 0,
+        "ms": [
+          11.3,
+          5.6,
+          6.9,
+          8.7,
+          6.3,
+          5.6,
+          6.1,
+          8.3,
+          5.4,
+          5.8,
+          5.8,
+          7.5,
+          6.4,
+          6.6,
+          5.1,
+          6.5,
+          4.8,
+          5.3,
+          7.8,
+          6.4
+        ]
+      },
+      {
+        "js": 142487,
+        "requests": 0,
+        "ms": [
+          6.5,
+          5.4,
+          4.4,
+          5.6,
+          5.4,
+          9,
+          5.8,
+          8.4,
+          7.2,
+          6.1,
+          7.2,
+          7.5,
+          7.2,
+          7.4,
+          5.3,
+          7.4,
+          7,
+          8.8,
+          7,
+          6.1
+        ]
+      },
+      {
+        "js": 142487,
+        "requests": 0,
+        "ms": [
+          7.4,
+          6.1,
+          5.4,
+          7.9,
+          5.4,
+          8.4,
+          7.7,
+          6.8,
+          5.5,
+          6.9,
+          7,
+          6.4,
+          8.2,
+          7.3,
+          6.9,
+          7.3,
+          5.8,
+          6.7,
+          7.1,
+          8.7
+        ]
+      },
+      {
+        "js": 142487,
+        "requests": 0,
+        "ms": [
+          9.1,
+          7.8,
+          6.6,
+          5.4,
+          6,
+          5.4,
+          5.6,
+          6.1,
+          5.3,
+          7.4,
+          5.4,
+          5.4,
+          6.8,
+          9.4,
+          5.3,
+          5.8,
+          5.5,
+          4.8,
+          5.2,
+          6.4
+        ]
+      },
+      {
+        "js": 142487,
+        "requests": 0,
+        "ms": [
+          7.3,
+          7.2,
+          4.8,
+          5.5,
+          5.1,
+          6.6,
+          6.7,
+          6.5,
+          7.9,
+          8.1,
+          5.8,
+          8.7,
+          5.7,
+          7.9,
+          7.2,
+          5,
+          7.5,
+          7.2,
+          6.9,
+          7.5
+        ]
+      },
+      {
+        "js": 142487,
+        "requests": 0,
+        "ms": [
+          7.5,
+          6.2,
+          6.4,
+          6.1,
+          6.7,
+          6,
+          7.9,
+          7,
+          6.8,
+          7.9,
+          6.5,
+          6.1,
+          8.1,
+          7,
+          6.4,
+          5.6,
+          6.5,
+          8.9,
+          5.9,
+          8.1
+        ]
+      }
+    ],
+    "logic": {
+      "files": 254,
+      "tokens": 261817,
+      "repeated": 2083,
+      "window": 60,
+      "largest": [
+        [
+          "convex/schema.ts \u2192 convex/verseImages.ts",
+          187
+        ],
+        [
+          "convex/sessions.ts \u2192 convex/sessions.ts",
+          154
+        ],
+        [
+          "src/lib/reading-pass/canon-run.ts \u2192 src/lib/reading-pass/run.ts",
+          145
+        ],
+        [
+          "convex/verseImages.ts \u2192 convex/verseImages.ts",
+          121
+        ],
+        [
+          "convex/invoices.ts \u2192 convex/invoices.ts",
+          113
+        ],
+        [
+          "convex/nostrScheduler.ts \u2192 convex/nostrScheduler.ts",
+          103
+        ],
+        [
+          "convex/costs.ts \u2192 convex/costs.ts",
+          85
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/admin-login/route.ts",
+          80
+        ],
+        [
+          "convex/invoiceReconciliation.ts \u2192 convex/invoiceReconciliation.ts",
+          79
+        ],
+        [
+          "src/lib/image-evals/gemini-batch.ts \u2192 src/lib/image-evals/suite-run.ts",
+          78
+        ],
+        [
+          "convex/bulkGenerations.ts \u2192 convex/schema.ts",
+          74
+        ],
+        [
+          "convex/guestAuth.ts \u2192 convex/sessions.ts",
+          72
+        ],
+        [
+          "src/components/spread/spread-picture.tsx \u2192 src/components/spread/unpainted-picture.tsx",
+          71
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/route.ts",
+          70
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/quotes.ts",
+          69
+        ],
+        [
+          "convex/analysis.ts \u2192 convex/schema.ts",
+          68
+        ],
+        [
+          "src/app/read/[work]/[moment]/page.tsx \u2192 src/app/read/[work]/page.tsx",
+          68
+        ],
+        [
+          "src/components/spread/contents.tsx \u2192 src/components/spread/contents.tsx",
+          67
+        ],
+        [
+          "src/components/chat-model-selector.tsx \u2192 src/components/translation-selector.tsx",
+          66
+        ],
+        [
+          "convex/rateLimit.ts \u2192 convex/rateLimit.ts",
+          64
+        ],
+        [
+          "src/app/api/admin-login/route.ts \u2192 src/app/api/invoice/[id]/route.ts",
+          64
+        ],
+        [
+          "convex/quotes.ts \u2192 convex/schema.ts",
+          62
+        ],
+        [
+          "src/components/spread/place-map-view.tsx \u2192 src/components/spread/place-map-view.tsx",
+          62
+        ],
+        [
+          "src/app/api/invoice/[id]/route.ts \u2192 src/app/api/invoice/route.ts",
+          61
+        ]
+      ]
+    }
+  }
+}

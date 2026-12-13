@@ -10,9 +10,11 @@
 
 import type * as _helpers_attention from "../_helpers/attention.js";
 import type * as _helpers_auth from "../_helpers/auth.js";
+import type * as _helpers_bulkRequestId from "../_helpers/bulkRequestId.js";
 import type * as _helpers_contentVersion from "../_helpers/contentVersion.js";
 import type * as _helpers_guestKeys from "../_helpers/guestKeys.js";
 import type * as _helpers_pendingHolds from "../_helpers/pendingHolds.js";
+import type * as _helpers_session from "../_helpers/session.js";
 import type * as _helpers_styleIds from "../_helpers/styleIds.js";
 import type * as analysis from "../analysis.js";
 import type * as bulkGenerations from "../bulkGenerations.js";
@@ -50,9 +52,11 @@ import type {
 declare const fullApi: ApiFromModules<{
   "_helpers/attention": typeof _helpers_attention;
   "_helpers/auth": typeof _helpers_auth;
+  "_helpers/bulkRequestId": typeof _helpers_bulkRequestId;
   "_helpers/contentVersion": typeof _helpers_contentVersion;
   "_helpers/guestKeys": typeof _helpers_guestKeys;
   "_helpers/pendingHolds": typeof _helpers_pendingHolds;
+  "_helpers/session": typeof _helpers_session;
   "_helpers/styleIds": typeof _helpers_styleIds;
   analysis: typeof analysis;
   bulkGenerations: typeof bulkGenerations;

@@ -118,7 +118,7 @@ vi.mock("@/lib/chat-models", async (importOriginal) => ({
 // Scripture from the server's reader, controlled: every chapter has 176 verses of about 100 estimated tokens.
 vi.mock("@/lib/scripture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scripture")>()),
-  getChapter: vi.fn(async (bookId: string, chapter: number, translationId: string) => ({
+  readChapter: vi.fn(async (bookId: string, chapter: number, translationId: string) => ({
     bookId, bookName: bookId, chapter, translationId, translationName: translationId,
     verses: Array.from({ length: 176 }, (_, index) => ({ bookId, bookName: bookId, chapter, verse: index + 1, text: `Verse ${index + 1}. ${"word ".repeat(60)}` })),
   })),

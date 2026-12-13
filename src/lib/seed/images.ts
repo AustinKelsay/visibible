@@ -1,17 +1,9 @@
-/**
- * Seeding saved images for the most-read chapters (`npm run seed:images`, llm/workflow/SEED_IMAGES.md). Each image is
- * made through the site's own request path as the owner: a guest session, the admin login, then one
- * POST /api/generate-image per verse. The run reads which verses already have an image from the public image API and
- * never asks for those; it counts every request in flight, and every request whose cost or outcome it could not
- * establish, at a price ceiling, and stops before the ledger's total could pass the budget; and it writes each attempt
- * to an append-only ledger before and after the request, so a second run continues the first.
- *
- * The ceiling is above every measured image and above any quote the engine admits, but the provider call itself has no
- * cost cap, so the budget is this tool's own accounting and not a guarantee. The hard cap is the provider key's limit.
- *
- * Only the Bible is ever targeted: every request names `bible-web` and no unit, and the list is checked against the
- * Bible's own structure. The admin password is sent to /api/admin-login and nowhere else.
- */
+// Seeding saved images for the most-read chapters (`npm run seed:images`, llm/workflow/SEED_IMAGES.md). The run reads which
+// verses already have an image from the public image API and never asks for those; it counts every request in flight, and
+// every request whose cost or outcome it could not establish, at a price ceiling, and stops before the ledger's total could
+// pass the budget; and it writes each attempt to an append-only ledger before and after the request, so a second run continues
+// the first. The hard cap is the provider key's limit. Only the Bible is ever targeted: every request names `bible-web` and no
+// unit, and the list is checked against the Bible's own structure.
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { BOOK_BY_SLUG } from "@/data/bible-structure";
@@ -25,7 +17,8 @@ import { DAILY_LIMIT_EXCEEDED, IMAGES_UNAVAILABLE } from "@/lib/image-errors";
 
 /** What the dry run projects per image: the provider's measured price for one image is about $0.043 (ADR 0012). */
 export const ESTIMATE_USD_PER_IMAGE = 0.045;
-/** What a request in flight, or one whose cost the provider did not report, is counted at: above any quote the engine admits (ten credits). An image reported above it stops the run. */
+// What a request in flight, or one whose cost the provider did not report, is counted at: above any quote the engine admits
+// (ten credits).
 export const CEILING_USD_PER_IMAGE = 0.1;
 /** The site admits this many image requests a minute for one session (convex/rateLimit.ts); the run paces itself to it. */
 export const GENERATE_REQUESTS_PER_MINUTE = 20;
@@ -39,11 +32,9 @@ const MAX_RATE_LIMIT_WAITS = 5;
 const MAX_RESENDS = 4;
 const RESEND_DELAY_MS = 15_000;
 const MAX_RETRY_AFTER_SECONDS = 120;
-
 export type SeedOptions = {
-  baseUrl: string; workId: string; style: string; translation: string;
-  budgetUsd: number | null; limit: number | null; concurrency: number; dryRun: boolean; maxFailures: number;
-  /** Draw verses again whose earlier request never got a definite answer. The operator has checked they have no image. */
+  baseUrl: string; workId: string; style: string; translation: string; budgetUsd: number | null; limit: number | null; concurrency: number; dryRun: boolean; maxFailures: number;
+  /** Draw verses again whose earlier request never got a definite answer. */
   redrawUnresolved: boolean;
 };
 export type SeedVerse = { book: string; chapter: number; verse: number; reference: string };
@@ -53,28 +44,16 @@ type Outcome = "rendered" | "declined" | "failed" | "unresolved";
 /** One ledger line: `start` before a request is sent, `result` when its answer is known. */
 export type LedgerRow = {
   at: string; event: "start" | "result"; baseUrl: string; reference: string; style: string; translation: string; requestId: string; attempt: number;
-  /** `unresolved`: the request may have made an image, and nothing the site said settled it. Its verse is not drawn again unasked. */
   outcome?: Outcome; status?: number | null; credits?: number | null;
-  /** What the attempt is counted at, and where the figure came from: the provider's reported usage, or the ceiling when the provider's cost is not known. */
-  usd?: number; usdSource?: UsdSource;
-  durationMs?: number | null; elapsedMs?: number; imageId?: string | null; error?: string;
+  // What the attempt is counted at, and where the figure came from: the provider's reported usage, or the ceiling when the
+  // provider's cost is not known.
+  usd?: number; usdSource?: UsdSource; durationMs?: number | null; elapsedMs?: number; imageId?: string | null; error?: string;
 };
 export type SeedDeps = {
   fetch: (url: string, init: RequestInit) => Promise<Response>;
-  sleep: (ms: number) => Promise<void>;
-  now: () => number;
-  uuid: () => string;
-  log: (line: string) => void;
-  /** The admin password, from SEED_ADMIN_PASSWORD. Only a paid run reads it. */
-  password: string | undefined;
-  stopRequested: () => boolean;
-  ledger: {
-    /** Every line of the ledger, parsed but not yet checked. */
-    read: () => unknown[];
-    append: (row: LedgerRow) => void;
-    /** Take the ledger for one paid run and answer how to give it back. Throws while another run holds it. */
-    lock: () => () => void;
-  };
+  sleep: (ms: number) => Promise<void>; now: () => number; uuid: () => string; log: (line: string) => void;
+  password: string | undefined; stopRequested: () => boolean;
+  ledger: { read: () => unknown[]; append: (row: LedgerRow) => void; lock: () => () => void; };
 };
 export type StopReason = "complete" | "budget" | "limit" | "interrupted" | "daily-limit" | "consecutive-failures" | "rate-limited" | "not-authorized" | "insufficient-credits" | "site-unreadable" | "cost-above-ceiling" | "ledger-error";
 export type DryRunSummary = { kind: "dry-run"; chapters: Array<{ label: string; verses: number; present: number; missing: number; projectedUsd: number }>; listed: number; present: number; missing: number; projectedUsd: number };
@@ -83,18 +62,16 @@ export type RunSummary = {
   /** Requests this run could not settle, and verses left alone because an earlier request for them was never settled. */
   unresolved: number; leftAlone: string[];
   failed: { total: number; http402: number; http429: number; http5xx: number; other: number };
-  /** This run's spend as the site reported it; what was held at the ceiling for unreported costs; and the ledger's total against the budget. */
+  // This run's spend as the site reported it; what was held at the ceiling for unreported costs; and the ledger's total
+  // against the budget.
   measuredUsd: number; unconfirmedUsd: number; ledgerUsd: number; budgetUsd: number; remainingUsd: number;
 };
 export type SeedSummary = DryRunSummary | RunSummary;
-
 type AttemptResult = {
-  outcome: Outcome; status: number | null; retryable: boolean; stop?: StopReason;
-  usd: number; usdSource: UsdSource; credits: number | null; imageId: string | null; durationMs: number | null; error?: string;
+  outcome: Outcome; status: number | null; retryable: boolean; stop?: StopReason; usd: number; usdSource: UsdSource; credits: number | null; imageId: string | null; durationMs: number | null; error?: string;
 };
 type Json = Record<string, unknown>;
 type Reply = { status: number; json: Json | null; retryAfterMs: number };
-
 const USAGE = "Usage: npm run seed:images -- --base-url <origin> [--dry-run] [--budget-usd <usd>] [--style classical] [--translation web] [--limit <verses>] [--concurrency 2] [--max-consecutive-failures 5] [--redraw-unresolved]";
 const round = (usd: number) => Math.round(usd * 1e6) / 1e6;
 const dollars = (usd: number, digits = 2) => `$${usd.toFixed(digits)}`;
@@ -102,7 +79,6 @@ const amount = (value: unknown) => typeof value === "number" && Number.isFinite(
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const verseKey = (style: string, reference: string) => `${style}|${reference}`;
 
-/** The command's flags. There is no default base URL and no password flag: the operator names the site, and the password comes from the environment. */
 export function parseSeedOptions(argv: string[]): SeedOptions {
   const { values } = parseArgs({ args: argv, options: {
     "base-url": { type: "string" }, work: { type: "string", default: BIBLE_WORK_ID }, style: { type: "string", default: DEFAULT_ART_STYLE },
@@ -134,7 +110,8 @@ export function parseSeedOptions(argv: string[]): SeedOptions {
   };
 }
 
-/** The list as verses, in order. Throws unless every entry is a chapter of the Bible with the verse count it states, listed once. */
+// The list as verses, in order. Throws unless every entry is a chapter of the Bible with the verse count it states, listed
+// once.
 export function expandSeedList(list: readonly SeedChapterEntry[] = SEED_CHAPTERS): SeedChapter[] {
   const seen = new Set<string>();
   return list.map((entry) => {
@@ -152,10 +129,8 @@ export function expandSeedList(list: readonly SeedChapterEntry[] = SEED_CHAPTERS
 }
 
 const OUTCOMES: readonly string[] = ["rendered", "declined", "failed", "unresolved"];
-/**
- * What earlier runs against this site left in the ledger: verses rendered, verses whose request was never settled, and
- * the spend so far. A line that cannot be read stops the run: skipping it could hide a paid request.
- */
+// What earlier runs against this site left in the ledger: verses rendered, verses whose request was never settled, and the
+// spend so far. A line that cannot be read stops the run: skipping it could hide a paid request.
 export function readLedger(rows: readonly unknown[], baseUrl: string) {
   const done = new Set<string>(); const open = new Map<string, string>(); const unsettled = new Set<string>(); let spentUsd = 0;
   rows.forEach((value, index) => {
@@ -178,18 +153,14 @@ export function readLedger(rows: readonly unknown[], baseUrl: string) {
   return { done, unresolved, spentUsd: round(spentUsd + open.size * CEILING_USD_PER_IMAGE) };
 }
 
-/**
- * What one answer from POST /api/generate-image means for the run (see the route and src/lib/engine/generation.ts).
- * Only answers the route gives before it admits a request cost nothing. Everything else is counted at the ceiling
- * unless the provider's own usage is reported.
- */
+// What one answer from POST /api/generate-image means for the run (see the route and src/lib/engine/generation.ts). Everything
+// else is counted at the ceiling unless the provider's own usage is reported.
 export function classifyGenerateResponse(status: number, json: Json | null): AttemptResult {
   const body = json ?? {};
   const error = [body.error, body.message].filter((part) => typeof part === "string").join(": ").slice(0, 300) || `HTTP ${status}`;
   const none = { usd: 0, usdSource: "none" as const, credits: null, imageId: null, durationMs: null };
   const held = { usd: CEILING_USD_PER_IMAGE, usdSource: "ceiling" as const };
   const failed = (extra: Partial<AttemptResult> = {}): AttemptResult => ({ outcome: "failed", status, retryable: false, ...none, error, ...extra });
-  // The request may have reached the provider and may have saved an image.
   const unresolved = (): AttemptResult => ({ outcome: "unresolved", status, retryable: false, ...none, ...held, error });
   if (status === 200 && typeof body.imageUrl === "string") {
     // The billed amount is the engine's own quote when the provider reported no usage, so only the provider's figure counts as measured.
@@ -281,8 +252,7 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
   const { baseUrl, style, translation } = options;
   const prior = readLedger(deps.ledger.read(), baseUrl);
   const styleQuery = `?style=${encodeURIComponent(style)}`;
-
-  /** A public read, waiting out its rate limit. Any other answer than the expected ones stops the run: nothing is rendered on a guess. */
+  /** A public read, waiting out its rate limit. */
   const publicRead = async (path: string, what: string, accept: number[]): Promise<Reply> => {
     for (let waits = 0; ; waits++) {
       const reply = await client.publicGet(path);
@@ -292,14 +262,12 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
       await deps.sleep(reply.retryAfterMs);
     }
   };
-  /** The verses of a chapter that already have a saved image in this style, from the public image API. */
   const savedVerses = async (chapter: SeedChapter): Promise<Set<number>> => {
     const { json } = await publicRead(`/api/public/images/chapters/${chapter.book}/${chapter.chapter}${styleQuery}`, chapter.label, [200]);
     const data = json?.data as { book?: unknown; chapter?: unknown; verses?: unknown } | undefined;
     if (!data || data.book !== chapter.book || data.chapter !== chapter.chapter || !Array.isArray(data.verses)) throw new Error(`The saved images for ${chapter.label} came back in an unexpected shape; nothing is rendered without that answer`);
     return new Set(data.verses.map((entry: { verse?: unknown }) => Number(entry?.verse)));
   };
-
   if (options.dryRun) {
     deps.log(`Seed plan for ${baseUrl} (style ${style}, translation ${translation}); nothing is rendered and no login is made.`);
     const rows: DryRunSummary["chapters"] = [];
@@ -317,7 +285,6 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
     if (options.budgetUsd !== null) deps.log(`A budget of ${dollars(options.budgetUsd)} covers ${Math.max(0, Math.floor((options.budgetUsd - prior.spentUsd) / CEILING_USD_PER_IMAGE + 1e-9))} more images if each is counted at the ${dollars(CEILING_USD_PER_IMAGE, 3)} ceiling, and about ${Math.max(0, Math.floor((options.budgetUsd - prior.spentUsd) / ESTIMATE_USD_PER_IMAGE + 1e-9))} at the estimate.`);
     return summary;
   }
-
   const budgetUsd = options.budgetUsd;
   if (budgetUsd === null) throw new Error("--budget-usd is required unless --dry-run is given");
   if (!deps.password) throw new Error("Set SEED_ADMIN_PASSWORD in the environment for a paid run; it is never read from a flag");
@@ -343,7 +310,6 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
     deps.log(`The ledger for this site already records ${dollars(prior.spentUsd)} of the ${dollars(budgetUsd)} budget, which leaves no room for one more image at the ${dollars(CEILING_USD_PER_IMAGE, 3)} ceiling. Raise --budget-usd to continue.`);
     return report(summarize("budget"));
   }
-
   // The owner's session: a guest session, upgraded by the admin login. The login is tried once, since failures lock the address out.
   const session = await client.post("/api/session");
   if (session.status !== 200 || typeof session.json?.sid !== "string") throw new Error(`Could not create a session (HTTP ${session.status})`);
@@ -352,8 +318,6 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
   const upgraded = await client.get("/api/session");
   if (upgraded.json?.tier !== "admin") throw new Error("The session is not an admin session after the login; nothing was rendered");
   deps.log(`Signed in to ${baseUrl} as the owner. Budget ${dollars(budgetUsd)}, of which the ledger already records ${dollars(prior.spentUsd)}; style ${style}; up to ${options.concurrency} at once.`);
-
-  /** The verses still to draw, in list order. A chapter's saved images are read just before its first verse is drawn. */
   async function* missingVerses(): AsyncGenerator<SeedVerse> {
     for (const chapter of chapters) {
       let saved: Set<number> | null = null;
@@ -371,11 +335,9 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
       }
     }
   }
-
   // Pacing: no more request starts in any minute than the site admits, and none while a rate limit is being waited out.
   const starts: number[] = [];
   let pausedUntil = 0;
-  /** Wait until a request may start, and with `claim` count it as started. Answers whether it had to wait. */
   const slot = async (claim: boolean): Promise<boolean> => {
     for (let waited = false; ; waited = true) {
       const now = deps.now();
@@ -385,16 +347,12 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
       await deps.sleep(starts[0] + PACE_WINDOW_MS - now);
     }
   };
-
   type Task = { verse: SeedVerse; attempt: number; last?: AttemptResult };
   const source = missingVerses();
   const retries: Task[] = [];
   let exhausted = false;
-  /**
-   * The next request to send, or null when this worker should stop. Taking one reserves the ceiling for it, and one
-   * worker takes at a time, so the check and the reservation cannot interleave. A worker that finds no room while
-   * others are still in flight just leaves: their real costs decide whether the last of them may go on.
-   */
+  // The next request to send, or null when this worker should stop. Taking one reserves the ceiling for it, and one worker
+  // takes at a time, so the check and the reservation cannot interleave.
   const take = async (): Promise<Task | null> => {
     const leave = (reason: StopReason) => { if (state.inFlight === 0) state.stop ??= reason; return null; };
     for (;;) {
@@ -427,8 +385,8 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
   };
   let turn: Promise<unknown> = Promise.resolve();
   const next = () => { const mine = turn.then(take); turn = mine.catch(() => undefined); return mine; };
-
-  /** One request, sent until its answer is definite. A re-send keeps its request id, which the site replays rather than paying twice. */
+  // One request, sent until its answer is definite. A re-send keeps its request id, which the site replays rather than paying
+  // twice.
   const send = async (verse: SeedVerse, requestId: string): Promise<AttemptResult> => {
     // Only the Bible: the request names its work and never a unit, so it cannot be read as a prose passage.
     const body = { reference: verse.reference, translation, style, requestId, aspectRatio: "16:9", resolution: "1K", workId: BIBLE_WORK_ID };
@@ -467,7 +425,6 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
       return result;
     }
   };
-
   const count = (result: AttemptResult) => {
     if (result.outcome === "declined") { state.declined++; return; }
     if (result.outcome === "unresolved") { state.unresolved++; return; }
@@ -475,7 +432,7 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
     if (result.status === 402) state.failed.http402++; else if (result.status === 429) state.failed.http429++;
     else if (result.status !== null && result.status >= 500) state.failed.http5xx++; else state.failed.other++;
   };
-  /** The ledger could not be written: nothing more is sent, the requests in flight settle, and the error is raised at the end. */
+  // The ledger could not be written: nothing more is sent, the requests in flight settle, and the error is raised at the end.
   const ledgerFailed = (error: unknown) => { state.ledgerError ??= error; state.stop ??= "ledger-error"; };
   const worker = async () => {
     for (let task = await next(); task; task = await next()) {
@@ -485,7 +442,6 @@ async function seedLocked(options: SeedOptions, deps: SeedDeps, chapters: SeedCh
       try {
         deps.ledger.append({ at: new Date(startedAt).toISOString(), event: "start", ...row });
       } catch (error) {
-        // Nothing was sent for this verse.
         state.inFlight--; ledgerFailed(error);
         return;
       }

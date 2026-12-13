@@ -38,7 +38,7 @@ describe("reactive wallet display", () => {
   });
   it("distinguishes loading and unavailable access from a ready zero balance", () => {
     wallet = undefined; render();
-    expect(current.isLoading).toBe(true);
+    expect(current).toMatchObject({ isLoading: true, guestSid: "owner", sid: null });
     wallet = null; render();
     expect(current.isLoading).toBe(false);
     expect(current.accessStatus).toBe("unavailable");

@@ -1,6 +1,6 @@
 "use client";
-
-import { useChat } from "@ai-sdk/react";
+import { localAskEnabled } from "@/lib/local-ask";
+import type { ChatRequest, Conversation } from "./chat-stream";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "@/context/session-context";
 import { parseQuote, parseStaleQuote, sameQuoteNumbers, type DisplayQuote } from "@/lib/quote-display";
@@ -8,34 +8,17 @@ import { parseFreeAnswerStanding, type FreeAnswerStanding } from "@/lib/free-ans
 
 /** What the chat route attaches to an answer; Ask shows the notices for an answer cut short or earlier turns left out. */
 export interface MessageMetadata {
-  model?: string;
-  promptTokens?: number;
-  completionTokens?: number;
-  totalTokens?: number;
-  finishReason?: string;
+  model?: string; promptTokens?: number; completionTokens?: number; totalTokens?: number; finishReason?: string;
   incomplete?: boolean;
   /** Older turns left out because the conversation outgrew the history budget. */
-  earlierMessagesOmitted?: number;
-  /** A stored answer to a suggested question (#505), and when it was stored. */
-  stored?: boolean;
-  storedAt?: number;
-  latencyMs?: number;
+  earlierMessagesOmitted?: number; stored?: boolean; storedAt?: number; latencyMs?: number;
 }
 
-/** One turn of a conversation, with the answer's metadata. */
 export interface ChatMessage {
-  id: string;
-  role: "user" | "assistant" | "system";
-  parts: Array<{ type: string; text?: string }>;
-  metadata?: MessageMetadata;
+  id: string; role: "user" | "assistant" | "system"; parts: Array<{ type: string; text?: string }>; metadata?: MessageMetadata;
 }
 
-/** The passage a question is about. The server reads its text itself. */
-export interface ChatPassage {
-  book: string;
-  chapter: number;
-  verseRange: string;
-}
+export interface ChatPassage { book: string; chapter: number; verseRange: string; }
 
 /** The fresh quote in a "quote stale" answer, which the chat transport surfaces as an error holding the response text. */
 function staleQuoteOf(error: Error | undefined): DisplayQuote | null {
@@ -47,7 +30,6 @@ function staleQuoteOf(error: Error | undefined): DisplayQuote | null {
   }
 }
 
-/** A reader-facing message for a failed answer. */
 export function chatErrorMessage(error: Error | null | undefined): string {
   if (!error) return "";
   const msg = error.message?.toLowerCase() ?? "";
@@ -65,46 +47,42 @@ export function chatErrorMessage(error: Error | null | undefined): string {
     const body = JSON.parse(error.message) as { message?: unknown };
     if (typeof body?.message === "string" && body.message) return body.message;
   } catch {
-    // Not JSON: the message is already words.
   }
   return error.message || "Something went wrong. Please try again.";
 }
 
-/**
- * A paid conversation with the chat route (#60): the server's quote for the next message, whether the balance covers
- * it, sending with the quote's id, and the "quote stale" answer. A fresh quote at the price just accepted (the old
- * one had only expired) is accepted for the guest once; any other price waits for `confirmPrice`. Admins read no quote.
- * While the guest's next answer is free (#493) the quote route says so instead of quoting, and the turn is sent
- * without a quote; free answers are used before credits.
- */
-export function usePaidChat({ id, model, passage, translation }: { id: string; model: string; passage: ChatPassage | null; translation: string }) {
-  const { tier, credits } = useSession();
-  const { messages, sendMessage, regenerate, status, error: chatError } = useChat({ id });
+// A paid conversation with the chat route (#60): the server's quote for the next message, whether the balance covers it,
+// sending with the quote's id, and the "quote stale" answer. A fresh quote at the price just accepted (the old one had only
+// expired) is accepted for the guest once; any other price waits for `confirmPrice`. While the guest's next answer is free
+// (#493) the quote route says so instead of quoting, and the turn is sent without a quote; free answers are used before
+// credits.
+export function usePaidChat({ id, model, passage, translation, quoteActive = true }: {
+  id: string; model: string; passage: ChatPassage | null; translation: string; quoteActive?: boolean;
+}) {
+  const { sid, tier, credits, isLoading: sessionLoading } = useSession();
+  const local = localAskEnabled();
+  const [stream, update] = useState<Conversation>({ messages: [], status: "ready" });
+  const [request, setRequest] = useState<ChatRequest & { quote: DisplayQuote | null; resent: boolean; refreshFree: boolean }>();
+  const { messages, status, error: chatError } = stream;
   // A stale quote is not a failure to show: the composer asks the guest to confirm the fresh price instead.
   const staleQuote = useMemo(() => staleQuoteOf(chatError), [chatError]);
   const error = staleQuote ? undefined : chatError;
   const isAdmin = tier === "admin";
-
   // The server's quote for one message with this model about this passage (priced from the context the server will
   // send): the estimate and maximum shown, and the id a send accepts. Read again when the model, passage, translation
   // or balance changes and after each send, since a quote is accepted once.
   const [quoteEpoch, setQuoteEpoch] = useState(0);
   const [quoteState, setQuoteState] = useState<{ key: string; quote: DisplayQuote | null; required?: number; free?: FreeAnswerStanding | null; stored?: string[]; failed?: boolean } | null>(null);
-  const passageKey = passage ? `${passage.book}|${passage.chapter}|${passage.verseRange}` : null;
-  const quoteKey = JSON.stringify([model, passageKey, translation, credits, quoteEpoch]);
+  const quoteKey = JSON.stringify([sid, model, passage, translation, credits, quoteEpoch]);
   const currentQuote = quoteState && quoteState.key === quoteKey ? quoteState : null;
   const quote = staleQuote ?? currentQuote?.quote ?? null;
-  // Asked even with no credits, since the answer may be free.
-  const quoteWanted = !isAdmin;
-  /** The quote sent with the turn in flight, and whether its fresh replacement was already accepted for the guest. */
-  const sentQuote = useRef<{ quote: DisplayQuote | null; resent: boolean }>({ quote: null, resent: false });
-
+  const quoteWanted = quoteActive && !local && !isAdmin;
+  const hasCurrentQuote = currentQuote !== null;
   useEffect(() => {
-    if (!quoteWanted) return;
+    if (!quoteWanted || sessionLoading || hasCurrentQuote) return;
     const controller = new AbortController();
     fetch("/api/chat/quote", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model, ...(passage ? { context: passage } : {}), translation }),
       signal: controller.signal,
     })
@@ -117,9 +95,7 @@ export function usePaidChat({ id, model, passage, translation }: { id: string; m
         }
         // A 402 names the maximum this model needs, which the balance does not cover.
         setQuoteState({
-          key: quoteKey,
-          quote: response.ok ? parseQuote(body?.quote) : null,
-          free: parseFreeAnswerStanding(body?.free),
+          key: quoteKey, quote: response.ok ? parseQuote(body?.quote) : null, free: parseFreeAnswerStanding(body?.free),
           stored: Array.isArray(body?.stored) ? body.stored.filter((item: unknown): item is string => typeof item === "string") : [],
           ...(typeof body?.required === "number" ? { required: body.required } : {}),
         });
@@ -131,19 +107,12 @@ export function usePaidChat({ id, model, passage, translation }: { id: string; m
     return () => controller.abort();
     // The passage is read through `quoteKey`, so a new object for the same verse asks no new quote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quoteWanted, model, translation, quoteKey]);
-
-  /** The guest's free-answer standing for the next message, when free answers are on. */
+  }, [quoteWanted, sessionLoading, hasCurrentQuote, model, translation, quoteKey]);
   const free = staleQuote ? null : currentQuote?.free ?? null;
-  /** The standing for the next message is still being read: a question asked now waits for it. */
   const standingPending = quoteWanted && !staleQuote && !currentQuote;
-  /**
-   * Admins bypass and a free answer needs no credits; otherwise the message's maximum must be affordable. When the
-   * standing could not be read, the server decides: it answers free, charges, or says why not.
-   */
-  const canSend = isAdmin || free?.available === true || currentQuote?.failed === true ||
+  /** Admins bypass and a free answer needs no credits; otherwise the message's maximum must be affordable. */
+  const canSend = local || isAdmin || free?.available === true || currentQuote?.failed === true ||
     credits >= (quote?.maximumCredits ?? currentQuote?.required ?? 1);
-
   // A refused allowance or budget can return at midnight UTC: read the standing again then, a little after, spread
   // over a minute so open tabs do not all ask at once.
   const refusal = free?.available === false ? free.reason : null;
@@ -157,79 +126,39 @@ export function usePaidChat({ id, model, passage, translation }: { id: string; m
   }, [refusal, quoteKey]);
   const requestBody = { ...(passage ? { context: passage } : {}), translation, model };
   const isLoading = status === "streaming" || status === "submitted";
-
-  /** The passage's suggested questions with a stored answer (#505), which cost nothing to ask. */
   const storedSuggestions = currentQuote?.stored ?? [];
-  /** Whether the turn in flight asked for a fresh answer in place of a stored one, so a re-send keeps asking. */
-  const sentFresh = useRef(false);
-
   // A free answer uses up the standing without changing the balance, and the read after sending can land before the
   // server counts the turn; read it again once a free answer is over.
-  const sentFree = useRef(false);
   const wasLoading = useRef(false);
   useEffect(() => {
-    if (wasLoading.current && !isLoading && sentFree.current) setQuoteEpoch((epoch) => epoch + 1);
+    if (wasLoading.current && !isLoading && request?.refreshFree) setQuoteEpoch((epoch) => epoch + 1);
     wasLoading.current = isLoading;
-  }, [isLoading]);
-
-  /** Ask again for the answer to the question already sent, accepting this quote. */
-  const resendWith = (accepted: DisplayQuote, resent: boolean) => {
-    sentQuote.current = { quote: accepted, resent };
-    void regenerate({ body: { ...requestBody, quoteId: accepted.quoteId, ...(sentFresh.current ? { fresh: true } : {}) } });
-    setQuoteEpoch((epoch) => epoch + 1);
+  }, [isLoading, request]);
+  // Keep the accepted price and retry policy on the turn they belong to.
+  // The SDK regenerates the last question on a price retry, without appending it again.
+  const submit = (text?: string, renewed?: DisplayQuote) => {
+    const accepted = renewed ?? quote;
+    const fresh = renewed ? request?.body.fresh === true : text === undefined;
+    const refreshFree = renewed ? !!request?.refreshFree : free?.available === true || currentQuote?.failed === true;
+    const body = { ...requestBody, ...(accepted && { quoteId: accepted.quoteId }), ...(fresh && { fresh: true }) };
+    update({ messages, status: "submitted" });
+    setRequest({ text, body, quote: accepted, resent: !!renewed, refreshFree });
+    setQuoteEpoch(epoch => epoch + 1);
   };
-  const resendsItself = Boolean(staleQuote) && !sentQuote.current.resent && sameQuoteNumbers(staleQuote, sentQuote.current.quote);
-  /** Why the guest must accept `staleQuote` before the answer comes, or null. */
+  const resendsItself = !request?.resent && sameQuoteNumbers(staleQuote, request?.quote);
   const priceToConfirm = staleQuote && !isLoading && !resendsItself
-    ? (sentQuote.current.quote ? "The price changed." : "Please confirm the price.")
+    ? (request?.quote ? "The price changed." : "Please confirm the price.")
     : null;
+  const confirmPrice = () => staleQuote && submit(undefined, staleQuote);
   useEffect(() => {
-    if (staleQuote && resendsItself) resendWith(staleQuote, true);
+    if (resendsItself) confirmPrice();
     // Only a new stale answer starts a resend.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staleQuote]);
-
-  /** Send a question with the current quote. The caller checks `canSend` first. */
-  const send = (text: string) => {
-    sentQuote.current = { quote, resent: false };
-    // A turn sent free, or sent while the standing could not be read (it may have been free), reads it again after.
-    sentFree.current = free?.available === true || currentQuote?.failed === true;
-    sentFresh.current = false;
-    void sendMessage({ text }, { body: { ...requestBody, ...(quote ? { quoteId: quote.quoteId } : {}) } });
-    setQuoteEpoch((epoch) => epoch + 1);
-  };
-
-  /**
-   * Ask the model again for the last answer, a stored one, priced like any question; the fresh answer replaces the
-   * stored one for every reader (#505). The caller checks `canSend` first.
-   */
-  const askFresh = () => {
-    sentQuote.current = { quote, resent: false };
-    sentFree.current = free?.available === true || currentQuote?.failed === true;
-    sentFresh.current = true;
-    void regenerate({ body: { ...requestBody, fresh: true, ...(quote ? { quoteId: quote.quoteId } : {}) } });
-    setQuoteEpoch((epoch) => epoch + 1);
-  };
-
   return {
-    messages: messages as ChatMessage[],
-    status,
-    isLoading,
-    error,
-    isAdmin,
-    tier,
-    credits,
-    /** The price of the next message, when the server quoted one. */
-    quote,
-    free,
-    standingPending,
-    storedSuggestions,
-    askFresh,
-    staleQuote,
-    priceToConfirm,
-    canSend,
-    send,
-    /** Accept the fresh price and ask again. */
-    confirmPrice: () => staleQuote && resendWith(staleQuote, true),
+    messages, stream: request && { id, local, request, update }, status, isLoading, error,
+    isAdmin, local, tier, credits, quote,
+    free, standingPending, storedSuggestions, askFresh: () => submit(), staleQuote,
+    priceToConfirm, canSend, send: (text: string) => submit(text), confirmPrice,
   };
 }

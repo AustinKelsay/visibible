@@ -1,44 +1,24 @@
-/**
- * Merge the divisions' casts into one work-wide cast (#169, spec #165 §2). Code groups entries
- * that share one name form or a same_person_as link; the model rules on each group, splitting it
- * into one cluster per individual. Only ruled identities connect overlapping groups. Singletons pass through. Merged entries get stable slugs, and
- * every section's cast is rewritten to merged ids. For the Bible, a same-name hint from TIPNR
- * accompanies each group.
- */
+/** Merge the divisions' casts into one work-wide cast (#169, spec #165 §2). */
 import type { DivisionReading, DivisionSection } from "./division";
 import { RULING_SYSTEM, rulingOutputSchema, rulingSchemaForGroups, type RulingOutput } from "./prompts";
 import { parseModelJson, type TextModel, type TextModelRequest, type TextModelResult } from "./model";
 
 export type EntryKind = "character" | "location" | "object";
-
 export type MergedEntry = {
-  id: string;
-  kind: EntryKind;
-  readingKind: string;
-  name: string;
-  aliases: string[];
-  note: string;
-  /** Division-local entries this one came from, as "division:character:id" or "division:location:id". */
-  members: string[];
+  id: string; kind: EntryKind; readingKind: string; name: string; aliases: string[];
+  note: string; members: string[];
 };
 
 export type MergedSection = Omit<DivisionSection, "setting" | "onStage" | "mentionedOnly"> & {
-  divisionId: string;
-  setting: string[];
-  onStage: Array<{ id: string; named: boolean }>;
-  mentionedOnly: string[];
+  divisionId: string; setting: string[]; onStage: Array<{ id: string; named: boolean }>; mentionedOnly: string[];
 };
 
 export type SameNameHints = Record<string, { individuals: number; kind: string; byBook: Record<string, number> }>;
-
 export type MergeResult = {
-  entries: MergedEntry[];
-  sections: MergedSection[];
+  entries: MergedEntry[]; sections: MergedSection[];
   groups: Array<{ pool: "characters" | "locations"; members: string[]; clusters: Array<{ name: string; members: string[] }> }>;
-  /** Complete model partitions that supersede contradictory partial rulings inside a component. */
   reconciliations?: Array<{ members: string[]; clusters: RulingOutput["groups"][number]["clusters"] }>;
-  unplaced: string[];
-  calls: number;
+  unplaced: string[]; calls: number;
 };
 
 const TITLE = /^(the |king |queen |prophet |priest |mr\.? |mrs\.? |miss |dr\.? |lord |lady |sir )+/i;
@@ -63,7 +43,6 @@ export function slugify(name: string): string {
 }
 
 type Keyed = { key: string; division: string; entry: { id: string; name: string; aliases: string[]; note: string; kind?: string; same_person_as?: string } };
-
 export const MAX_MERGE_MEMBERS_PER_CALL = 150;
 const MAX_RULING_ATTEMPTS = 3;
 // Identity decisions need reasoning; reserve its full output allowance, not only the final JSON.
@@ -101,14 +80,9 @@ function toEntryKind(readingKind: string | undefined, pool: "characters" | "loca
 }
 
 export async function mergeCasts(options: {
-  workTitle: string;
-  workAuthor: string;
-  readings: DivisionReading[];
-  model: TextModel;
-  sameNameHints?: SameNameHints;
+  workTitle: string; workAuthor: string; readings: DivisionReading[]; model: TextModel; sameNameHints?: SameNameHints;
   groupsPerCall?: number;
   beforeCall?: (request: { system: string; user: string; expectedCompletionTokens: number }) => Promise<void>;
-  /** Cache accepted initial and reconciliation batches by their exact initial request. */
   onRuling?: (request: TextModelRequest, result: TextModelResult | null) => Promise<void>;
 }): Promise<MergeResult> {
   const { readings, model } = options;
@@ -131,7 +105,6 @@ export async function mergeCasts(options: {
       groups.push({ pool, members });
     }
   }
-
   const line = (key: string) => {
     const item = lookup.get(key)!;
     const e = item.entry;
@@ -150,7 +123,6 @@ export async function mergeCasts(options: {
     }
     return hints.length ? `  hint: ${hints.join("; ")}` : null;
   };
-
   // One group avoids a large union of per-group member enums in the provider grammar.
   const perCall = options.groupsPerCall ?? 1;
   if (!Number.isSafeInteger(perCall) || perCall < 1) throw new Error("groupsPerCall must be a positive integer");
@@ -193,7 +165,6 @@ export async function mergeCasts(options: {
     }
     throw new Error("No complete merge ruling");
   };
-
   for (let start = 0; start < groups.length;) {
     let end = start;
     let members = 0;
@@ -213,7 +184,6 @@ export async function mergeCasts(options: {
     for (const group of answer.groups) rulings.set(group.group, group.clusters);
     start = end;
   }
-
   const entries: MergedEntry[] = [];
   const memberToEntry = new Map<string, string>();
   const usedIds = new Set<string>();
@@ -283,8 +253,7 @@ export async function mergeCasts(options: {
       `Work: ${options.workTitle} (${options.workAuthor})`,
       "Earlier partial alias rulings both joined and separated entries in this linked component. Reconsider the full component from its entry evidence and return one final identity partition that supersedes those partial rulings. A shared name alone is not identity. A different source division, genre, narrator, age, title, remembered appearance or resurrection does not create a new individual; appearance stages are drafted later. Split only genuinely different individuals or places. Do not preserve a previous split merely because the entries come from different divisions.",
       `## Group 0 (${pool === "locations" ? "places" : "characters"})`,
-      ...(hintLine(members) ? [hintLine(members)!] : []),
-      ...members.map(line),
+      ...(hintLine(members) ? [hintLine(members)!] : []), ...members.map(line),
     ].join("\n");
     const answer = await askRuling({ label: `merge:reconcile:${members[0]}`, system: RULING_SYSTEM, user, schemaName: "merge_reconciliation", schema: rulingSchemaForGroups([{ group: 0, members }]), ...RULING_OPTIONS }, [{ group: 0, members }]);
     const clusters = answer.groups[0].clusters;
@@ -307,7 +276,6 @@ export async function mergeCasts(options: {
     const description = descriptions.get(members[0]);
     addEntry(item.pool, description?.name ?? item.entry.name, description?.kind ?? item.entry.kind, description?.note ?? item.entry.note, members);
   }
-
   const sections: MergedSection[] = [];
   for (const reading of readings) {
     for (const section of reading.sections) {

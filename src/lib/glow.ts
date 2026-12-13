@@ -1,36 +1,18 @@
-/**
- * The glow behind an unpainted verse (#531): the nearest earlier picture, blurred once into a canvas. A live CSS blur
- * this large is redrawn in patches by Firefox whenever something over it moves (the paint progress bar), and each
- * patch comes out a shade different, so the glow showed rectangular seams.
- *
- * The blur is made by shrinking the picture by halves and growing it back by doubles, each step smoothing between
- * neighbouring pixels. Canvas filters would be simpler, but Safari accepts `context.filter` without applying it.
- */
+// The glow behind an unpainted verse (#531): the nearest earlier picture, blurred once into a canvas. A live CSS blur this
+// large is redrawn in patches by Firefox whenever something over it moves (the paint progress bar), and each patch comes out a
+// shade different, so the glow showed rectangular seams.
 
-/**
- * The canvas's shorter side, in pixels: the thumbnail's (THUMBNAIL_SHORT_EDGE in src/lib/thumbnails.ts, a server module
- * this client code does not import), so a thumbnail is drawn at its own size. Were they to differ, it is only resized.
- */
+// The canvas's shorter side, in pixels: the thumbnail's (THUMBNAIL_SHORT_EDGE in src/lib/thumbnails.ts, a server module this
+// client code does not import), so a thumbnail is drawn at its own size.
 export const GLOW_SHORT_EDGE = 384;
-/** Halvings, and as many doublings. */
 export const GLOW_STEPS = 5;
-/**
- * The CSS pixels one canvas pixel covers once the canvas is stretched over the picture area. After five halvings the
- * smallest copy's pixels then span about 90 CSS pixels, the softness of the old 64-pixel CSS blur on any screen: a
- * phone's smaller picture area gets a smaller canvas, so its glow stays as soft as before.
- */
 export const GLOW_CSS_PIXELS = 2.8;
-
 type Size = { width: number; height: number };
 
-/**
- * Draws the picture, blurred, into the canvas, sizing the canvas to the picture and to the area the canvas covers (its
- * CSS box, which it fills as `object-fit: cover`). `makeCanvas` gives the scratch canvas the steps alternate with. Does
- * nothing before the picture has a size or without a 2D context.
- */
+// Draws the picture, blurred, into the canvas, sizing the canvas to the picture and to the area the canvas covers (its CSS
+// box, which it fills as `object-fit: cover`). `makeCanvas` gives the scratch canvas the steps alternate with.
 export function drawGlow(
-  canvas: HTMLCanvasElement,
-  picture: HTMLImageElement,
+  canvas: HTMLCanvasElement, picture: HTMLImageElement,
   makeCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
 ): void {
   const shortEdge = Math.min(picture.naturalWidth, picture.naturalHeight);
@@ -49,7 +31,6 @@ export function drawGlow(
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
   }
-
   const sizes: Size[] = [full];
   for (let step = 0; step < GLOW_STEPS; step += 1) {
     const last = sizes[sizes.length - 1];

@@ -12,14 +12,11 @@ function reply(body: object, status = 200, headers: Record<string, string> = {})
 }
 
 export async function POST(request: Request) {
-  if (!validateOrigin(request) ||
-      !validateCsrfToken(request, (await cookies()).get(CSRF_COOKIE_NAME)?.value)) {
+  if (!validateOrigin(request) || !validateCsrfToken(request, (await cookies()).get(CSRF_COOKIE_NAME)?.value)) {
     return reply({ error: "Forbidden" }, 403);
   }
   const validation = await validateSessionWithIp(request);
-  if (!validation.valid || !validation.sid || !validation.cookieExpiresAt) {
-    return reply({ error: "Session expired" }, 401);
-  }
+  if (!validation.valid || !validation.sid || !validation.cookieExpiresAt) return reply({ error: "Session expired" }, 401);
   try {
     const convex = getConvexClient();
     if (!convex) return reply({ error: "Authentication unavailable" }, 503);
@@ -27,11 +24,8 @@ export async function POST(request: Request) {
     const limit = await convex.mutation(api.rateLimit.checkRateLimit, {
       identifier: validation.sid, endpoint: "guest-token", serverSecret,
     });
-    if (!limit.allowed) return reply({ error: "Too many requests" }, 429,
-      { "Retry-After": String(limit.retryAfter ?? 60) });
-    const session = await convex.query(api.guestAuth.sessionForToken, {
-      sid: validation.sid, serverSecret,
-    });
+    if (!limit.allowed) return reply({ error: "Too many requests" }, 429, { "Retry-After": String(limit.retryAfter ?? 60) });
+    const session = await convex.query(api.guestAuth.sessionForToken, { sid: validation.sid, serverSecret });
     if (!session) return reply({ error: "Session unavailable" }, 401);
     // Deliberately do not set a refreshed session cookie: background token
     // renewal must not extend the underlying guest's idle lifetime.

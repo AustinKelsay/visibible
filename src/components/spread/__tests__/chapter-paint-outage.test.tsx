@@ -25,13 +25,14 @@ vi.mock("convex/react", () => ({
 vi.mock("@/context/session-context", () => ({ useSession: () => ({ sid: "guest", credits: 100 }) }));
 vi.mock("@/components/convex-client-provider", () => ({ useConvexEnabled: () => true }));
 
-vi.mock("@/lib/use-verse-generation", () => ({ useVerseGeneration: () => ({}) }));
+vi.mock("@/lib/use-verse-generation", () => ({ useImagePricing: () => ({}) }));
 
 it("shows the outage reason when opening a paused job", async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
   try {
     await act(async () => root.render(<BulkGenerationProvider><ChapterPaint book={{ slug: "genesis", name: "Genesis" } as never} chapter={1} unpaintedVerses={undefined} /></BulkGenerationProvider>));
+    await act(async () => vi.dynamicImportSettled());
     expect(container.textContent).toContain("Images are temporarily unavailable. The job is paused; resume when painting is back.");
   } finally {
     await act(async () => root.unmount());

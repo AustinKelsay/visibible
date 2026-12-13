@@ -1,9 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-/** Owner-mode admission for admins or one owner-controlled session; billing still uses its tier. */
 export function hasOwnerEngineAccess(
-  session: { sid: string; tier: string } | null,
-  env: Record<string, string | undefined> = process.env,
+  session: { sid: string; tier: string } | null, env: Record<string, string | undefined> = process.env,
 ): boolean {
   if (!session) return false;
   if (session.tier === "admin") return true;

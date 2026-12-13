@@ -1,15 +1,11 @@
-/**
- * Production adapters for reference preparation (#172): Nano Banana 2 Lite through OpenRouter's
- * chat completions with image output, Claude Haiku 5.5 as the vision checker, and the Convex
- * action that stores blobs. Tests substitute fakes through the same interfaces.
- */
+// Production adapters for reference preparation (#172): Nano Banana 2 Lite through OpenRouter's chat completions with image
+// output, Claude Haiku 5.5 as the vision checker, and the Convex action that stores blobs.
 import { z } from "zod";
 import { CHECK_MODEL_ID, REFERENCE_IMAGE_MODEL, type ImageMaker, type VisionChecker } from "./references";
 import { responseSchema } from "../reading-pass/prompts";
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-/** One OpenRouter call whose timeout covers the whole exchange, body read included. */
 async function postJson<T>(fetchImpl: FetchLike, apiKey: string, body: unknown, timeoutMs: number): Promise<{ response: Response; payload: T }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -17,8 +13,7 @@ async function postJson<T>(fetchImpl: FetchLike, apiKey: string, body: unknown, 
     const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "X-Title": "visibible-references" },
-      body: JSON.stringify(body),
-      signal: controller.signal,
+      body: JSON.stringify(body), signal: controller.signal,
     });
     const payload = (await response.json().catch(() => ({}))) as T;
     return { response, payload };

@@ -1,7 +1,4 @@
-/**
- * What the prose reader's pages share: which works the viewer may open, and the book behind a work's pages.
- * A work the viewer may not open, or one without an active analysis, is not found.
- */
+/** What the prose reader's pages share: which works the viewer may open, and the book behind a work's pages. */
 import { getConvexClient } from "@/lib/convex-client";
 import { canViewProseWork, findProseWork, PROSE_WORKS, type ProseWork } from "./catalog";
 import { loadProseBook, type ProseBook } from "./prose-book";
@@ -14,7 +11,6 @@ export async function viewableProseWorks(): Promise<{ works: ProseWork[]; isOwne
   return { works: PROSE_WORKS.filter((work) => canViewProseWork(work, isOwner)), isOwner };
 }
 
-/** The book for a page, or null when the page should not be found. */
 export async function bookForPage(workId: string): Promise<{ book: ProseBook; ownerPreview: boolean } | null> {
   const work = findProseWork(workId);
   if (!work) return null;

@@ -1,16 +1,5 @@
 import { KNOWN_STYLE_IDS } from "./_helpers/styleIds";
-/**
- * Analysis storage and lifecycle (#168, spec #165 §7 and §9).
- *
- * A work's analysis is everything the engine makes for it: story sections, moments and entries
- * (canon with stages). Each record carries a content-hash
- * version, a generated-or-owner source and the generation it belongs to, and names the input
- * versions it was made from. Full rereads are staged as a separate candidate generation and
- * activated only when complete and compatible with the deployed work and brief; until then the
- * current active generation keeps serving. Owner versions are never overwritten by a reread.
- *
- * Writes are server-secret protected (the same boundary as saveImage); reads are public.
- */
+/** Analysis storage and lifecycle (#168, spec #165 §7 and §9). Owner versions are never overwritten by a reread. */
 import { v } from "convex/values";
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -25,7 +14,6 @@ type Ctx = QueryCtx | MutationCtx;
 type AnalysisKind = Doc<"analysisRecords">["kind"];
 type Payload = Doc<"analysisRecords">["payload"];
 type InputRef = Doc<"analysisRecords">["inputs"][number];
-
 const MAX_CHARACTER_STAGES = 3;
 
 // ---------------------------------------------------------------- lookups
@@ -41,15 +29,12 @@ async function requireWork(ctx: Ctx, workId: string) {
 }
 
 async function findGeneration(ctx: Ctx, workId: string, generation: number) {
-  return ctx.db
-    .query("analysisGenerations")
-    .withIndex("by_work_generation", (q) => q.eq("workId", workId).eq("generation", generation))
+  return ctx.db.query("analysisGenerations").withIndex("by_work_generation", (q) => q.eq("workId", workId).eq("generation", generation))
     .unique();
 }
 
 async function currentRecords(ctx: Ctx, workId: string, generation: number) {
-  return ctx.db
-    .query("analysisRecords")
+  return ctx.db.query("analysisRecords")
     .withIndex("by_work_generation_status", (q) => q.eq("workId", workId).eq("generation", generation).eq("status", "current"))
     .collect();
 }
@@ -61,12 +46,9 @@ async function currentKind(ctx: Ctx, workId: string, generation: number, kind: A
 }
 
 async function findCurrentRecord(ctx: Ctx, workId: string, generation: number, kind: AnalysisKind, recordId: string) {
-  const matches = await ctx.db
-    .query("analysisRecords")
-    .withIndex("by_work_generation_kind_recordId", (q) =>
-      q.eq("workId", workId).eq("generation", generation).eq("kind", kind).eq("recordId", recordId),
-    )
-    .collect();
+  const matches = await ctx.db.query("analysisRecords").withIndex("by_work_generation_kind_recordId", (q) =>
+    q.eq("workId", workId).eq("generation", generation).eq("kind", kind).eq("recordId", recordId),
+  ).collect();
   return matches.find((r) => r.status === "current") ?? null;
 }
 
@@ -78,18 +60,14 @@ function withoutInternals<T extends { _id: unknown; _creationTime: number }>(doc
   return rest;
 }
 
-function publicRecord(record: Doc<"analysisRecords">) {
-  return withoutInternals(record);
-}
+function publicRecord(record: Doc<"analysisRecords">) { return withoutInternals(record); }
 
 function requirePayloadKind(kind: string, payload: Payload) {
   if (payload.kind !== kind) throw new Error(`Payload kind ${payload.kind} is not ${kind}`);
 }
 
-/** Supersede the current version of a record, if any, and insert the new one. */
 async function writeVersion(
-  ctx: MutationCtx,
-  current: Doc<"analysisRecords"> | null,
+  ctx: MutationCtx, current: Doc<"analysisRecords"> | null,
   record: Omit<Doc<"analysisRecords">, "_id" | "_creationTime" | "status" | "createdAt">,
 ) {
   if (current) await ctx.db.patch(current._id, { status: "superseded" });
@@ -97,20 +75,13 @@ async function writeVersion(
 }
 
 // ---------------------------------------------------------------- structural validity
-
 type RecordMap = Map<string, Doc<"analysisRecords">>;
 
-function key(kind: string, recordId: string) {
-  return `${kind}/${recordId}`;
-}
+function key(kind: string, recordId: string) { return `${kind}/${recordId}`; }
 
-/**
- * The structural rules a generation must satisfy before it may serve: sections and entries
- * exist; sections and moments are anchored to their first unit; every moment names a section;
- * every cast member names an entry stage that exists; stage counts respect the kind, and an entry a
- * cast uses has at least one stage (a mentioned-only entry may have none).
- * Optional references and attention notes are deliberately not checked here (#168).
- */
+// The structural rules a generation must satisfy before it may serve: sections and entries exist; sections and moments are
+// anchored to their first unit; every moment names a section; every cast member names an entry stage that exists; stage counts
+// respect the kind, and an entry a cast uses has at least one stage (a mentioned-only entry may have none).
 export function structuralProblems(records: ReadonlyArray<Pick<Doc<"analysisRecords">, "kind" | "recordId" | "payload">>): string[] {
   const problems: string[] = [];
   const byKey = new Map<string, Pick<Doc<"analysisRecords">, "kind" | "recordId" | "payload">>();
@@ -151,14 +122,8 @@ export function structuralProblems(records: ReadonlyArray<Pick<Doc<"analysisReco
 
 // ---------------------------------------------------------------- works and generations (server)
 
-/** Register a work and the content versions of its deployed repo inputs (work file and brief). */
 export const registerWork = mutation({
-  args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    workVersion: v.string(),
-    briefVersion: v.optional(v.string()),
-  },
+  args: { serverSecret: v.string(), workId: v.string(), workVersion: v.string(), briefVersion: v.optional(v.string()) },
   handler: async (ctx, args) => {
     validateServerSecret(args.serverSecret);
     const now = Date.now();
@@ -180,19 +145,10 @@ const withoutStyleIds = (text: string) => {
   return JSON.stringify(brief);
 };
 
-/**
- * Approve a brief change that only changes its approved art styles, without a reread (ADR 0006, amendment 4).
- * Nothing in the analysis reads the style list (readings and canon use the brief's rules and eras), so the
- * active generation stays valid. Both brief files are sent whole: the previous one must hash to the registered
- * and active versions, and the two may differ only in `styleIds`.
- */
+// Approve a brief change that only changes its approved art styles, without a reread (ADR 0006, amendment 4). Both brief files
+// are sent whole: the previous one must hash to the registered and active versions, and the two may differ only in `styleIds`.
 export const amendBriefStyles = mutation({
-  args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    previousBrief: v.string(),
-    nextBrief: v.string(),
-  },
+  args: { serverSecret: v.string(), workId: v.string(), previousBrief: v.string(), nextBrief: v.string() },
   handler: async (ctx, args) => {
     validateServerSecret(args.serverSecret);
     const work = await requireWork(ctx, args.workId);
@@ -215,17 +171,9 @@ export const amendBriefStyles = mutation({
   },
 });
 
-/**
- * Open a candidate generation for a full reread. Only one candidate is open per work: staging a
- * new one abandons the previous candidate, and nothing in it can ever activate.
- */
 export const stageGeneration = mutation({
   args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    workVersion: v.string(),
-    briefVersion: v.string(),
-    note: v.optional(v.string()),
+    serverSecret: v.string(), workId: v.string(), workVersion: v.string(), briefVersion: v.string(), note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     validateServerSecret(args.serverSecret);
@@ -238,24 +186,18 @@ export const stageGeneration = mutation({
     const generation = work.nextGeneration;
     await ctx.db.insert("analysisGenerations", {
       workId: args.workId, generation, status: "candidate", workVersion: args.workVersion, briefVersion: args.briefVersion,
-      note: args.note, createdAt: now,
-      recordCounts: {},
+      note: args.note, createdAt: now, recordCounts: {},
     });
     await ctx.db.patch(work._id, { candidateGeneration: generation, nextGeneration: generation + 1, updatedAt: now });
     return { generation };
   },
 });
 
-/** Write generated records into an open candidate generation. Re-writing a record id replaces it. */
 export const putRecords = mutation({
   args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    generation: v.number(),
+    serverSecret: v.string(), workId: v.string(), generation: v.number(),
     records: v.array(v.object({
-      kind: analysisValidators.kind,
-      recordId: v.string(),
-      payload: analysisValidators.payload,
+      kind: analysisValidators.kind, recordId: v.string(), payload: analysisValidators.payload,
       inputs: v.optional(v.array(analysisValidators.input)),
     })),
   },
@@ -292,13 +234,8 @@ export const putRecords = mutation({
   },
 });
 
-/**
- * Activate a candidate generation. It must be the work's open candidate, match the deployed work
- * and brief versions, and pass the structural rules. Owner versions from the previously active
- * generation are carried forward where their record id still exists; the rest go on the attention
- * list. The previous generation is retired. On any failure nothing changes and the current active
- * generation keeps serving.
- */
+// Activate a candidate generation. It must be the work's open candidate, match the deployed work and brief versions, and pass
+// the structural rules.
 export async function activateCandidate(ctx: MutationCtx, args: { serverSecret: string; workId: string; generation: number }) {
   validateServerSecret(args.serverSecret);
   const work = await requireWork(ctx, args.workId);
@@ -330,10 +267,8 @@ export async function activateCandidate(ctx: MutationCtx, args: { serverSecret: 
   const unmatchedOwners = previous.filter((r) => !candidateByKey.has(key(r.kind, r.recordId)));
   const effective = new Map(candidateByKey);
   for (const owner of carriedOwners) effective.set(key(owner.kind, owner.recordId), owner);
-  // Owner moment replacements are checked against the effective sections.
   const problems = structuralProblems([...effective.values()]);
   if (problems.length) throw new Error(`Generation ${args.generation} is not structurally valid: ${problems.join("; ")}`);
-
   const now = Date.now();
   const carried: string[] = [];
   const unmatched: string[] = [];
@@ -363,11 +298,7 @@ export async function activateCandidate(ctx: MutationCtx, args: { serverSecret: 
 }
 
 export const activateGeneration = mutation({
-  args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    generation: v.number(),
-  },
+  args: { serverSecret: v.string(), workId: v.string(), generation: v.number() },
   handler: activateCandidate,
 });
 
@@ -389,7 +320,6 @@ export const retireRecords = internalMutation({
   },
 });
 
-/** Give up on the open candidate without touching the active generation. */
 export const abandonGeneration = mutation({
   args: { serverSecret: v.string(), workId: v.string(), generation: v.number(), note: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -405,11 +335,9 @@ export const abandonGeneration = mutation({
 
 // ---------------------------------------------------------------- owner corrections (server)
 
-/** Add a missing canon entry and assign it to one existing section in the same transaction. */
 export const addCastEntry = mutation({
   args: {
-    serverSecret: v.string(), workId: v.string(), workVersion: v.string(), expectedGeneration: v.number(),
-    sectionId: v.string(), expectedSectionVersion: v.string(), entryId: v.string(), stageId: v.string(),
+    serverSecret: v.string(), workId: v.string(), workVersion: v.string(), expectedGeneration: v.number(), sectionId: v.string(), expectedSectionVersion: v.string(), entryId: v.string(), stageId: v.string(),
     named: v.optional(v.boolean()), entry: analysisValidators.entry,
   },
   handler: async (ctx, args) => {
@@ -458,20 +386,11 @@ export const addCastEntry = mutation({
   },
 });
 
-/**
- * Write an owner version of one record in the active generation. Later rereads never overwrite
- * it. Dependents that named the old version show up as stale (see listStaleDependents); nothing
- * is regenerated here and saved images are untouched.
- */
+/** Write an owner version of one record in the active generation. Later rereads never overwrite it. */
 export const correctRecord = mutation({
   args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    kind: analysisValidators.kind,
-    recordId: v.string(),
-    payload: analysisValidators.payload,
-    /** The version the owner saw when editing; a newer current version makes the command stale and refused. */
-    expectedVersion: v.optional(v.string()),
+    serverSecret: v.string(), workId: v.string(), kind: analysisValidators.kind, recordId: v.string(),
+    payload: analysisValidators.payload, expectedVersion: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     validateServerSecret(args.serverSecret);
@@ -499,13 +418,8 @@ export const correctRecord = mutation({
 /** Record a reference image blob (sheet or style reference) with the exact inputs it was made from. */
 export const putReference = mutation({
   args: {
-    serverSecret: v.string(),
-    workId: v.string(),
-    kind: analysisValidators.referenceKind,
-    recordId: v.string(),
-    storageId: v.id("_storage"),
-    inputs: v.array(analysisValidators.input),
-    verdict: v.optional(v.string()),
+    serverSecret: v.string(), workId: v.string(), kind: analysisValidators.referenceKind, recordId: v.string(),
+    storageId: v.id("_storage"), inputs: v.array(analysisValidators.input), verdict: v.optional(v.string()),
     notes: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
@@ -540,10 +454,8 @@ function referenceFingerprint(inputs: ReadonlyArray<InputRef>) {
 }
 
 async function findReference(ctx: Ctx, workId: string, kind: "sheet" | "styleReference", recordId: string) {
-  const matches = await ctx.db
-    .query("referenceImages")
-    .withIndex("by_work_kind_recordId", (q) => q.eq("workId", workId).eq("kind", kind).eq("recordId", recordId))
-    .collect();
+  const matches = await ctx.db.query("referenceImages")
+    .withIndex("by_work_kind_recordId", (q) => q.eq("workId", workId).eq("kind", kind).eq("recordId", recordId)).collect();
   return matches.find((r) => r.status === "current") ?? null;
 }
 
@@ -561,7 +473,6 @@ export const storeReferenceBlob = action({
 });
 
 // ---------------------------------------------------------------- attention (server)
-
 export const noteAttention = mutation({
   args: {
     serverSecret: v.string(), workId: v.string(), reason: v.string(), kind: v.optional(v.string()), recordId: v.optional(v.string()),
@@ -575,11 +486,9 @@ export const noteAttention = mutation({
   },
 });
 
-/**
- * Close one item. A reader report takes exactly one of the four dispositions; "source corrected"
- * must link the input version that fixed it (which must exist in the analysis) and a targeted check.
- * An input edit alone never closes a report, regenerates the saved image or alters its provenance.
- */
+// Close one item. A reader report takes exactly one of the four dispositions; "source corrected" must link the input version
+// that fixed it (which must exist in the analysis) and a targeted check. An input edit alone never closes a report,
+// regenerates the saved image or alters its provenance.
 export const closeAttention = mutation({
   args: {
     serverSecret: v.string(), id: v.id("attentionItems"), disposition: v.string(),
@@ -607,7 +516,6 @@ export const closeAttention = mutation({
   },
 });
 
-/** One attention item with its full report and lifecycle history. */
 export const getAttentionItem = query({
   args: { serverSecret: v.string(), id: v.id("attentionItems") },
   handler: async (ctx, args) => {
@@ -617,10 +525,8 @@ export const getAttentionItem = query({
   },
 });
 
-/**
- * Close the checker-made attention items for one record after the owner corrected or redid it.
- * Reader image reports (reason "reader_report") are never closed by an input change.
- */
+// Close the checker-made attention items for one record after the owner corrected or redid it. Reader image reports (reason
+// "reader_report") are never closed by an input change.
 export const closeAttentionFor = mutation({
   args: { serverSecret: v.string(), workId: v.string(), kind: v.string(), recordId: v.string(), disposition: v.string() },
   handler: async (ctx, args) => {
@@ -637,12 +543,9 @@ export const closeAttentionFor = mutation({
   },
 });
 
-/**
- * Remove a work's generated analysis: records, generations, references and their blobs, and open
- * checker attention. Owner versions stay unless `includingOwner`, and the next activation
- * carries them forward. Saved images and requests are never touched. The
- * confirmation must repeat the work id, and the command enforces the production flag.
- */
+// Remove a work's generated analysis: records, generations, references and their blobs, and open checker attention. Owner
+// versions stay unless `includingOwner`, and the next activation carries them forward. Saved images and requests are never
+// touched. The confirmation must repeat the work id, and the command enforces the production flag.
 export const wipeWork = mutation({
   args: { serverSecret: v.string(), workId: v.string(), confirmation: v.string(), includingOwner: v.boolean() },
   handler: async (ctx, args) => {
@@ -682,20 +585,15 @@ export const wipeWork = mutation({
 
 // ---------------------------------------------------------------- reads
 
-/**
- * The Bible's analysis is public. Any other work is the owner's preview, so its analysis and reference reads need the
- * server secret: they are called only by Next routes and owner tooling, never by a browser.
- */
+// The Bible's analysis is public. Any other work is the owner's preview, so its analysis and reference reads need the server
+// secret: they are called only by Next routes and owner tooling, never by a browser.
 function requireReadAccess(workId: string, serverSecret: string | undefined) {
   if (isOwnerOnlyWork(workId)) validateServerSecret(serverSecret ?? "");
 }
 const readSecret = { serverSecret: v.optional(v.string()) };
 
-/**
- * Readiness and generation lookup for routing. A work is ready when an active generation exists
- * and was read against the deployed work and brief versions. The brief alone is not enough;
- * missing references and open attention items do not block.
- */
+// Readiness and generation lookup for routing. A work is ready when an active generation exists and was read against the
+// deployed work and brief versions. The brief alone is not enough; missing references and open attention items do not block.
 export const getWorkStatus = query({
   args: { workId: v.string(), ...readSecret },
   handler: async (ctx, args) => {
@@ -711,12 +609,8 @@ export const getWorkStatus = query({
       if (active.briefVersion !== work.briefVersion) reasons.push(`active generation was read against brief ${active.briefVersion}, deployed is ${work.briefVersion}`);
     }
     return {
-      exists: true,
-      ready: reasons.length === 0,
-      reasons,
-      workVersion: work.workVersion ?? null,
-      briefVersion: work.briefVersion ?? null,
-      activeGeneration: work.activeGeneration ?? null,
+      exists: true, ready: reasons.length === 0, reasons, workVersion: work.workVersion ?? null,
+      briefVersion: work.briefVersion ?? null, activeGeneration: work.activeGeneration ?? null,
       candidateGeneration: work.candidateGeneration ?? null,
       activeVersions: active ? { workVersion: active.workVersion, briefVersion: active.briefVersion, activatedAt: active.activatedAt ?? null } : null,
     };
@@ -760,7 +654,6 @@ export const listActiveRecords = query({
   },
 });
 
-/** Bounded enumeration, pinned to the generation the caller admitted. */
 export const listActiveRecordsPage = query({
   args: { workId: v.string(), generation: v.number(), kind: analysisValidators.kind, cursor: v.union(v.string(), v.null()), ...readSecret },
   handler: async (ctx, args) => {
@@ -774,17 +667,13 @@ export const listActiveRecordsPage = query({
   },
 });
 
-/** A historical record by generation, readable after retirement for provenance. */
 export const getRecordVersion = query({
   args: { workId: v.string(), generation: v.number(), kind: analysisValidators.kind, recordId: v.string(), version: v.string(), ...readSecret },
   handler: async (ctx, args) => {
     requireReadAccess(args.workId, args.serverSecret);
-    const matches = await ctx.db
-      .query("analysisRecords")
-      .withIndex("by_work_generation_kind_recordId", (q) =>
-        q.eq("workId", args.workId).eq("generation", args.generation).eq("kind", args.kind).eq("recordId", args.recordId),
-      )
-      .collect();
+    const matches = await ctx.db.query("analysisRecords").withIndex("by_work_generation_kind_recordId", (q) =>
+      q.eq("workId", args.workId).eq("generation", args.generation).eq("kind", args.kind).eq("recordId", args.recordId),
+    ).collect();
     const record = matches.find((r) => r.version === args.version);
     return record ? publicRecord(record) : null;
   },
@@ -795,32 +684,24 @@ export const listRecordHistory = query({
   args: { workId: v.string(), kind: analysisValidators.kind, recordId: v.string(), ...readSecret },
   handler: async (ctx, args) => {
     requireReadAccess(args.workId, args.serverSecret);
-    const matches = await ctx.db
-      .query("analysisRecords")
+    const matches = await ctx.db.query("analysisRecords")
       .withIndex("by_work_kind_recordId", (q) => q.eq("workId", args.workId).eq("kind", args.kind).eq("recordId", args.recordId))
       .collect();
-    return matches
-      .sort((a, b) => b.generation - a.generation || b._creationTime - a._creationTime)
+    return matches.sort((a, b) => b.generation - a.generation || b._creationTime - a._creationTime)
       .map((r) => ({ generation: r.generation, version: r.version, source: r.source, status: r.status, createdAt: r.createdAt }));
   },
 });
 
-/**
- * Current reference images whose inputs name an older version of a record, for targeted remaking. Detection
- * only: nothing is remade and saved images are never touched. A pinned reference is listed with its pin so
- * callers can leave it alone. No analysis record names another as an input (an entry's `prompt` input is not
- * one), so the work's moments are never read: a full Bible's 31,102 moments would pass a transaction's
- * 32,000-document limit.
- */
+// Current reference images whose inputs name an older version of a record, for targeted remaking. Detection only: nothing is
+// remade and saved images are never touched. No analysis record names another as an input (an entry's `prompt` input is not
+// one), so the work's moments are never read: a full Bible's 31,102 moments would pass a transaction's 32,000-document limit.
 export async function staleDependents(ctx: QueryCtx, args: { workId: string; kind: AnalysisKind; recordId: string }) {
   const work = await findWork(ctx, args.workId);
   if (!work || work.activeGeneration === undefined) return [];
   const current = await findCurrentRecord(ctx, args.workId, work.activeGeneration, args.kind, args.recordId);
   // Only current references can be stale; superseded ones are history.
-  const references = await ctx.db
-    .query("referenceImages")
-    .withIndex("by_work_status", (q) => q.eq("workId", args.workId).eq("status", "current"))
-    .collect();
+  const references = await ctx.db.query("referenceImages")
+    .withIndex("by_work_status", (q) => q.eq("workId", args.workId).eq("status", "current")).collect();
   const stale: Array<{ kind: "sheet" | "styleReference"; recordId: string; version: string; usedVersion: string; pinned?: boolean }> = [];
   const olderThanCurrent = (used: InputRef | undefined) => used !== undefined && (!current || used.version !== current.version);
   for (const r of references) {
@@ -855,7 +736,7 @@ export const getReference = query({
   },
 });
 
-/** A short-lived URL for a stored reference blob, so the request path can send it inline (#175). Server-only. */
+/** A short-lived URL for a stored reference blob, so the request path can send it inline (#175). */
 export const getReferenceBlobUrl = query({
   args: { serverSecret: v.string(), storageId: v.id("_storage") },
   handler: async (ctx, args) => {
@@ -870,11 +751,8 @@ export const listAttention = query({
   args: { workId: v.string(), status: v.optional(v.union(v.literal("open"), v.literal("closed"))), serverSecret: v.string() },
   handler: async (ctx, args) => {
     validateServerSecret(args.serverSecret);
-    const items = await ctx.db
-      .query("attentionItems")
-      .withIndex("by_work_status", (q) => q.eq("workId", args.workId).eq("status", args.status ?? "open"))
-      .collect();
+    const items = await ctx.db.query("attentionItems")
+      .withIndex("by_work_status", (q) => q.eq("workId", args.workId).eq("status", args.status ?? "open")).collect();
     return items.map((item) => ({ id: item._id, ...withoutInternals(item) }));
   },
 });
-

@@ -10,7 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "convex/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
-import VersePage from "../[book]/[chapter]/[verse]/page";
+import renderVerse from "./verse-fixture";
 import { PreferencesProvider } from "@/context/preferences-context";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/image-models";
 import { clearBibleApiCache, type Translation } from "@/lib/bible-api";
@@ -22,12 +22,13 @@ import { answerPictureRead, type SavedPicture } from "./fake-picture-reads";
 const refresh = vi.fn();
 /** The translation the server reads from the cookie when it renders the page. */
 let serverTranslation: Translation = "web";
+const VersePage = (request: Parameters<typeof renderVerse>[0]) => renderVerse(request, serverTranslation);
 
-vi.mock("@/lib/get-translation", () => ({ getTranslationFromCookies: async () => serverTranslation }));
+
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), refresh }),
-  usePathname: () => "/genesis/1/1",
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
@@ -149,6 +150,7 @@ describe("Look", () => {
 
     dockAa().focus();
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(look()).not.toBeNull();
     expect(dockAa().getAttribute("aria-expanded")).toBe("true");
     expect(styleNames()).toEqual(["Classical", "Ink & Watercolor", "Fresco", "Storybook"]);
@@ -169,6 +171,7 @@ describe("Look", () => {
   it("keeps Tab inside, counting each radio group as one stop at its checked radio", async () => {
     await openVerse();
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     const tab = (from: HTMLElement, shiftKey = false) => {
       const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
       act(() => { from.dispatchEvent(event); });
@@ -187,6 +190,7 @@ describe("Look", () => {
   it("opens from the phone dock's \"Aa\" and from the translation name on the words page", async () => {
     await openVerse();
     click(phoneAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(look()).not.toBeNull();
     pressEscape();
     await act(async () => { await Promise.resolve(); });
@@ -211,6 +215,7 @@ describe("Look", () => {
     expect(picture()?.getAttribute("src")).toBe("https://img.test/classical.png");
 
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     // Each style is shown by a small picture of it.
     const watercolor = radio("Ink & Watercolor")!;
     expect(watercolor.closest("label")?.querySelector("img")?.getAttribute("src")).toBe("https://img.test/watercolor-small.webp");
@@ -226,6 +231,7 @@ describe("Look", () => {
   it("changes the verse text and the name on the words page with the translation, and shows its notice", async () => {
     await openVerse();
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     const select = look()!.querySelector("select")!;
     expect(select.value).toBe("web");
     // The pill shows the chosen name; the transparent select over it keeps the browser's list.
@@ -256,6 +262,7 @@ describe("Look", () => {
     const words = () => container.querySelector("article")!;
     expect(words().getAttribute("data-text-size")).toBe("medium");
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     click(radio("Large")!);
     expect(words().getAttribute("data-text-size")).toBe("large");
     click(radio("Small")!);
@@ -279,6 +286,9 @@ describe("the picture rule", () => {
     await openVerse();
     await settle();
 
+    const histories = vi.mocked(useQuery).mock.calls.flatMap(([query, args]) =>
+      args !== "skip" && getFunctionName(query) === "verseImages:getImageHistory" ? [args?.artStyle] : []);
+    expect([...new Set(histories)]).toEqual(["fresco"]);
     // Fresco comes before Storybook in the style set, so it wins although it is older.
     expect(picture()?.getAttribute("src")).toBe("https://img.test/fresco.png");
     const note = container.querySelector<HTMLElement>('[aria-label="Other art style"]')!;
@@ -307,6 +317,7 @@ describe("the picture rule", () => {
     savedPictures = [{ id: "genesis-1-1:icon", imageUrl: "https://img.test/icon.png", artStyle: "icon", createdAt: 1 }];
     await openVerse();
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(picture()).toBeNull();
     expect(container.querySelector('[aria-label="Picture"]')?.textContent).toContain("No picture for Genesis 1:1 yet");
     expect(styleNames()).not.toContain("Byzantine Icon");
@@ -319,6 +330,7 @@ describe("the picture rule", () => {
     expect(picture()?.getAttribute("src")).toBe("https://img.test/icon.png");
     expect(container.querySelector('[aria-label="Other art style"]')?.textContent).toContain("Shown in Byzantine Icon.");
     click(dockAa());
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(styleNames()).toEqual(["Byzantine Icon", "Classical", "Ink & Watercolor", "Fresco", "Storybook"]);
   });
 

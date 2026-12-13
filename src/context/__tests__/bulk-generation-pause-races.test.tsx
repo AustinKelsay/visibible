@@ -7,10 +7,10 @@
  * bulkGenerationVerses, claim fence included.
  */
 import { getFunctionName } from "convex/server";
-import { act, useEffect, useSyncExternalStore } from "react";
+import { act, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { BulkGenerationProvider, useBulkGeneration } from "@/context/bulk-generation-context";
+import { mountBulk, type Controls } from "./mount-bulk";
 import { BULK_PAUSES } from "@/lib/bulk-pause";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,12 +53,7 @@ function publish(patch: Partial<Job> = {}) {
   subscribers.forEach((listener) => listener());
 }
 
-let bulk: ReturnType<typeof useBulkGeneration>;
-function Probe() {
-  const value = useBulkGeneration();
-  useEffect(() => { bulk = value; });
-  return null;
-}
+let bulk: Controls;
 type Row = { verseId: string; reference: string; order: number; status: string; claim: number };
 let rows: Row[];
 let root: Root;
@@ -153,7 +148,7 @@ beforeEach(async () => {
     }
   });
   root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
 });
 
 afterEach(async () => {
@@ -236,7 +231,7 @@ it("shows the canonical reason when another tab adds it to a manually paused job
   expect(live).toEqual({ status: "blocked", message: BULK_PAUSES.engine_unavailable.message });
   await act(async () => root.unmount());
   root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<BulkGenerationProvider><Probe /></BulkGenerationProvider>));
+  await mountBulk(root, value => { bulk = value; });
   const reloaded = { status: bulk.state.status, message: bulk.state.errorMessage };
   expect(live).toEqual(reloaded);
 });
@@ -416,15 +411,9 @@ function withdraw() {
   subscribers.forEach((listener) => listener());
 }
 
-async function startSuccessor() {
-  await act(async () => {
-    await bulk.startBulkGeneration({
-      scope: { type: "chapters", count: 1 },
-      scopeLabel: "Genesis 1",
-      queue: rows,
-      estimatedTotalCredits: 2,
-      translation: "web",
-    });
+function startChapter() {
+  return bulk.startBulkGeneration({
+    scope: { type: "chapters", count: 1 }, scopeLabel: "Genesis 1", queue: rows, estimatedTotalCredits: 2, translation: "web",
   });
 }
 
@@ -454,7 +443,7 @@ it.each(["reader start", "active subscription"])("a dismissed reconciliation can
   await act(async () => oldSettlement.resolve());
   rows = [{ ...rows[0], status: "queued" }];
   if (entry === "reader start") {
-    await startSuccessor();
+    await act(startChapter);
   } else {
     await act(async () => publish({ _id: "bulk-2", status: "active" }));
   }
@@ -493,7 +482,7 @@ it("a cancelled settlement's unnecessary follow-up read cannot kill the successo
   await act(async () => oldSettlement.resolve());
 
   rows = [{ ...rows[0], status: "queued" }];
-  await startSuccessor();
+  await act(startChapter);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
   expect(localStorage.getItem("bulk-gen-lock-bulk-2")).toBeTruthy();
   const clearIntervalSpy = vi.spyOn(window, "clearInterval");
@@ -501,4 +490,59 @@ it("a cancelled settlement's unnecessary follow-up read cannot kill the successo
 
   // Only the active successor owns heartbeat timers at this point.
   expect(clearIntervalSpy).not.toHaveBeenCalled();
+});
+
+it.each(["pause", "cancel", "resume"] as const)("a late %s reply belongs only to the dismissed job", async command => {
+  const reply = deferred();
+  await act(async () => publish({ status: command === "resume" ? "paused" : "active" }));
+  mocks.mutation.mockImplementationOnce(async () => {
+    await reply.promise;
+    return { updated: true };
+  });
+  let pending!: Promise<void>;
+  await act(async () => { pending = bulk[`${command}BulkGeneration`](); });
+  expect(writes(command)).toHaveLength(1);
+
+  // Another tab finishes the job before this tab receives the command result.
+  await act(async () => publish({ status: "cancelled" }));
+  await act(async () => { bulk.dismissBulkGeneration(); withdraw(); });
+  const expected = command === "resume" ? "paused" : "active";
+  rows = [{ ...rows[0], status: "queued" }];
+  const sent = fetchSpy.mock.calls.length;
+  await act(async () => publish({ _id: "bulk-2", status: expected }));
+  const started = fetchSpy.mock.calls.length - sent;
+  await act(async () => { reply.resolve(); await pending; });
+  expect(bulk.state).toMatchObject({ bulkId: "bulk-2", status: expected });
+  expect(started).toBe(expected === "active" ? 1 : 0);
+});
+
+it("ignores an automatic pause that returns after the reader dismissed the job", async () => {
+  document.cookie = "visibible_csrf=; path=/; max-age=0";
+  const pause = deferred();
+  mocks.mutation.mockImplementationOnce(async () => {
+    await pause.promise;
+    return { updated: true };
+  });
+  await act(async () => publish());
+  expect(writes("pause")).toMatchObject([{ reason: "security_token" }]);
+  await act(async () => publish({ status: "cancelled" }));
+  await act(async () => { bulk.dismissBulkGeneration(); withdraw(); });
+  await act(async () => pause.resolve());
+  expect(bulk.state).toMatchObject({ status: "idle", errorMessage: null });
+  expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+it("does not start painting from a create reply after the job finished elsewhere and was dismissed", async () => {
+  const reply = deferred();
+  mocks.mutation.mockImplementationOnce(async () => {
+    await reply.promise;
+    return { ...makeJob(1), bulkId: "bulk-1", created: true };
+  });
+  let starting!: Promise<void>;
+  await act(async () => { starting = startChapter(); });
+  await act(async () => publish({ status: "cancelled" }));
+  await act(async () => { bulk.dismissBulkGeneration(); withdraw(); });
+  await act(async () => { reply.resolve(); await starting; });
+  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(bulk.state.status).toBe("idle");
 });
