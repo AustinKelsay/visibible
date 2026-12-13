@@ -17,7 +17,10 @@ export type GenericGenerationInput = {
   inputFingerprint: string; generationNumber: number | null; quoteOnly?: boolean; quoteId?: string;
   /** Automatic or bulk generation: no guest accepts a quote, so the full estimate must be affordable. */
   automatic?: boolean;
-  runtime: { convex: ConvexClient; serverSecret: string; openRouterApiKey: string; geminiApiKey?: string; requestContext: RequestObservabilityContext };
+  runtime: {
+    convex: ConvexClient; serverSecret: string; openRouterApiKey: string;
+    geminiApiKey?: string; geminiMonthlyBudgetUsd?: number; requestContext: RequestObservabilityContext;
+  };
 };
 
 export type ExistingAdmission = {

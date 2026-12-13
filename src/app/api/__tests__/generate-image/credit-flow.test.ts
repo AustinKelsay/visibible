@@ -580,6 +580,35 @@ describe("Image Generation API Credit Flow", () => {
         setGenericEngine(null);
       }
     });
+
+    it("passes both OpenRouter and Gemini credentials plus monthly budget to the generic engine when configured", async () => {
+      process.env.GENERIC_ENGINE_MODE = "public";
+      process.env.OPENROUTER_API_KEY = "or-prod-key";
+      process.env.GEMINI_API_KEY = "gemini-ultra-key";
+      process.env.GEMINI_MONTHLY_BUDGET_USD = "90";
+      await readyWork();
+      const { POST } = await import("../../generate-image/route");
+      const { setGenericEngine } = await import("@/lib/engine/dispatch");
+      let capturedRuntime: Record<string, unknown> | undefined;
+      setGenericEngine({
+        id: "fake-generic",
+        async execute(input) {
+          capturedRuntime = input.runtime as unknown as Record<string, unknown>;
+          return { kind: "response", status: 200, body: { requestId: input.requestId, engine: "generic" } };
+        },
+      });
+      try {
+        const res = await POST(createGenerateImageRequest({ ...body, requestId: "gemini-env-request" }));
+        expect(res.status).toBe(200);
+        expect(capturedRuntime).toMatchObject({
+          openRouterApiKey: "or-prod-key",
+          geminiApiKey: "gemini-ultra-key",
+          geminiMonthlyBudgetUsd: 90,
+        });
+      } finally {
+        setGenericEngine(null);
+      }
+    });
   });
 
   describe("prose works", () => {

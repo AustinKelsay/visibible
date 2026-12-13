@@ -13,7 +13,7 @@ import { hasOwnerEngineAccess } from "@/lib/engine/owner-check";
 import { ART_STYLE_UNAVAILABLE, ENGINE_BINDING_CHANGED, RATE_LIMIT_EXCEEDED } from "@/lib/image-errors";
 import { SHARED_STYLES } from "@/lib/work-preparation";
 import { getGenericEngine } from "@/lib/engine/dispatch";
-import { getDirectGeminiApiKey } from "@/lib/gemini-provider";
+import { getGeminiImageApiKey, getGeminiMonthlyBudgetUsd } from "@/lib/gemini-provider";
 import { loadWorkInputs } from "@/lib/engine/work-inputs";
 import { BIBLE_WORK_ID, findProseWork, isProseOwner } from "@/lib/works/catalog";
 import { validateSessionWithIp, withSessionRefreshCookie, getClientIp, hashIp } from "@/lib/session";
@@ -99,7 +99,8 @@ export async function handleImageRequest(request: Request, mode: "generate" | "q
   if (process.env.ENABLE_IMAGE_GENERATION !== "true") return NextResponse.json({ error: "Image generation disabled" }, { status: 403 });
   // Validate OpenRouter or direct Google Gemini API key before proceeding
   const openRouterApiKey = process.env.OPENROUTER_API_KEY?.trim() ?? "";
-  const geminiApiKey = openRouterApiKey ? undefined : (getDirectGeminiApiKey() ?? undefined);
+  const geminiApiKey = getGeminiImageApiKey() ?? undefined;
+  const geminiMonthlyBudgetUsd = getGeminiMonthlyBudgetUsd() ?? undefined;
   if (!openRouterApiKey && !geminiApiKey) {
     console.error("OPENROUTER_API_KEY is missing or empty");
     return NextResponse.json({ error: "Server configuration error: OpenRouter API key is not configured" }, { status: 500 });
@@ -362,7 +363,12 @@ export async function handleImageRequest(request: Request, mode: "generate" | "q
     workId, readiness: { activeGeneration: readiness.activeGeneration, workVersion: readiness.workVersion, briefVersion: readiness.briefVersion },
     session: { credits: sessionForAdmission.credits, dailySpendUsd: sessionForAdmission.dailySpendUsd, dailySpendLimitUsd: sessionForAdmission.dailySpendLimitUsd },
     inputFingerprint, generationNumber, quoteOnly, quoteId: requestBody.quoteId, automatic: requestBody.automatic === true,
-    runtime: { convex, serverSecret, openRouterApiKey, ...(geminiApiKey ? { geminiApiKey } : {}), requestContext },
+    runtime: {
+      convex, serverSecret, openRouterApiKey,
+      ...(geminiApiKey ? { geminiApiKey } : {}),
+      ...(geminiMonthlyBudgetUsd ? { geminiMonthlyBudgetUsd } : {}),
+      requestContext,
+    },
   });
   // A scene the generic engine cannot prepare is refused before any request record or reservation exists.
   if (outcome.kind === "declined") return jsonWithSessionRefresh({ error: outcome.error, message: outcome.message, retryable: outcome.retryable, ...outcome.details }, { status: outcome.status });
