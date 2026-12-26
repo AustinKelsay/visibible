@@ -1,5 +1,5 @@
 "use client";
-import { CREATION_PATH } from "@/lib/creation-story";
+import { CreationLink } from "@/components/spread/creation-link";
 import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { bundledBooks, bundledChapters, bundledPicture, illustratedChapters } from "@/lib/paintings";
 import { LocalVerses, ReaderLink as Link } from "./reader-navigation";
@@ -100,11 +100,11 @@ function IllustratedChapters({ onChoose }: PickChapter) {
   const connected = useConvexEnabled();
   return (
     <nav aria-label="Illustrated chapters" className="mx-5 mt-3 grid max-h-28 shrink-0 grid-cols-2 items-center gap-2 overflow-y-auto pb-1 md:mx-10 md:grid-cols-4 short:max-h-14 phone-land:max-h-14 phone-land:grid-cols-4">
-      <Link prefetch={false} href={CREATION_PATH} className="flex h-11 items-center gap-2 rounded-lg bg-ink/5 p-1 hover:bg-ink/10">
+      <CreationLink className="flex h-11 items-center gap-2 rounded-lg bg-ink/5 p-1 hover:bg-ink/10">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/paintings/thumbs/genesis-2-1.webp" alt="" className="size-9 rounded-md object-cover" />
         <span className="min-w-0 text-xs leading-tight"><span className="block text-ink/65">Story</span>In the Beginning</span>
-      </Link>
+      </CreationLink>
       {connected ? <SavedShortcuts onChoose={onChoose} /> : illustratedChapters.map(({ slug, chapter, verses }) => {
         const key = slug + "-" + chapter;
         const picture = bundledPicture(key + "-" + verses[0]);

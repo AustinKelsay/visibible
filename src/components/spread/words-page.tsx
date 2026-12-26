@@ -1,6 +1,5 @@
 "use client";
-import { CREATION_PATH } from "@/lib/creation-story";
-import Link from "next/link";
+import { CreationLink } from "@/components/spread/creation-link";
 import type { VerseData } from "@/lib/bible-api";
 import { ContentsButton, LookButton, LookTranslationButton } from "./reader-controls";
 import { AskDockButton, AskFoot, AskPage } from "@/components/spread/ask";
@@ -73,10 +72,10 @@ export function WordsPage({
               {verseText}
             </p>
             {bookName === "Genesis" && chapter === 1 && verseNumber === 1 && (
-              <Link href={CREATION_PATH} prefetch={false}
+              <CreationLink
                 className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink/20 px-4 text-sm text-ink/90 hover:bg-ink/10 focus-visible:outline-2">
                 Read the illustrated story <span aria-hidden="true">→</span>
-              </Link>
+              </CreationLink>
             )}
             {sourceNote && (
               <details className="mt-4 text-sm leading-relaxed text-ink/70">

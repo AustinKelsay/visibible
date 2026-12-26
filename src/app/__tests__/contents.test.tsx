@@ -282,6 +282,17 @@ describe("Contents", () => {
     expect(playMarks).toEqual([tile(1), tile(2)]);
   });
 
+  it("stops Continuous play only when opening the story in this tab, without reporting a verse jump", async () => {
+    await openVerse("john", "1", "5");
+    await openContents();
+    const story = dialog()!.querySelector<HTMLAnchorElement>(`a[href="/stories/in-the-beginning"]`)!;
+    act(() => { story.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true })); });
+    expect(noteTurnAway).not.toHaveBeenCalled();
+    click(story);
+    expect(noteTurnAway).toHaveBeenCalledOnce();
+    expect(trackVerseNavigation).not.toHaveBeenCalled();
+  });
+
   it("opens the chosen verse and closes", async () => {
     await openVerse("john", "1", "5");
     await openContents();

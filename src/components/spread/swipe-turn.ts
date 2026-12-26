@@ -1,6 +1,5 @@
 "use client";
 import { usePageSwipe } from "@/components/use-page-swipe";
-export { SWIPE_DISTANCE_PX } from "@/components/use-page-swipe";
 import { useReaderRouter } from "./reader-navigation";
 import { useLayers } from "@/components/spread/layers";
 import type { TrackPageTurn } from "@/components/spread/page-turn";

@@ -2,7 +2,7 @@
 import { useRef, type TouchEvent } from "react";
 
 /** How far a finger must travel sideways to turn the page. */
-export const SWIPE_DISTANCE_PX = 56;
+const SWIPE_DISTANCE_PX = 56;
 /** Movement before a touch counts as a direction; the first direction past it decides scroll or swipe. */
 const DECIDE_AFTER_PX = 10;
 type Gesture = { x: number; y: number; axis: "undecided" | "horizontal" | "vertical" | "cancelled" };

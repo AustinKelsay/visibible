@@ -5,9 +5,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { track } from "@vercel/analytics";
+import RootLayout from "@/app/layout";
 import CreationPage from "@/app/stories/in-the-beginning/page";
 
 const preferences = new Map<string, { value: string }>();
+vi.mock("next/navigation", () => ({ useSelectedLayoutSegment: () => "stories", useRouter: () => ({}) }));
+vi.mock("next/font/google", () => {
+  const font = () => ({ variable: "" });
+  return { EB_Garamond: font, Geist: font, Geist_Mono: font };
+});
+vi.mock("@vercel/analytics/next", () => ({ Analytics: () => null }));
 vi.mock("next/headers", () => ({ cookies: async () => preferences }));
 vi.mock("@vercel/analytics", () => ({ track: vi.fn() }));
 
@@ -42,6 +49,22 @@ function click(name: string) {
   expect(button, name).toBeDefined();
   act(() => button!.click());
 }
+
+it("opens the story from the root layout without starting a session or requesting work", async () => {
+  vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://fixture.convex.cloud");
+  const request = vi.fn(async () => Response.json({ sid: "reader" }));
+  vi.stubGlobal("fetch", request);
+  const doc = document.implementation.createHTMLDocument();
+  const app = createRoot(doc);
+  try {
+    await act(async () => app.render(RootLayout({ children: await CreationPage() })));
+    expect(doc.body.textContent).toContain("Begin reading");
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    act(() => app.unmount());
+    vi.unstubAllEnvs();
+  }
+});
 
 it("reads exactly Genesis 1:1–2:3 with a painting and a canonical link for every verse", () => {
   click("Begin reading");
