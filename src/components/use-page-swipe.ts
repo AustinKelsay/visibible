@@ -36,7 +36,7 @@ export function usePageSwipe(onSwipe: (direction: "prev" | "next") => void, bloc
       const current = gesture.current;
       gesture.current = null;
       const point = event.changedTouches[0];
-      if (!current || !point || current.axis !== "horizontal" || event.touches.length > 0) return;
+      if (blocked || !current || !point || current.axis !== "horizontal" || event.touches.length > 0) return;
       const dx = point.clientX - current.x;
       const dy = point.clientY - current.y;
       if (Math.abs(dx) < SWIPE_DISTANCE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
