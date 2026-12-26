@@ -52,5 +52,5 @@ export function usePageSwipe(onSwipe: (direction: "prev" | "next") => void, bloc
 /** Whether a touch starts where the gesture is the element's own: a text field, or a row that scrolls sideways. */
 function startsOwnGesture(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [data-scrolls-sideways]'));
+  return Boolean(target.closest(`input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [data-scrolls-sideways]`));
 }

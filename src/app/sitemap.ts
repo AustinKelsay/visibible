@@ -1,3 +1,4 @@
+import { CREATION_PATH } from "@/lib/creation-story";
 import { MetadataRoute } from "next";
 import { BIBLE_BOOKS } from "@/data/bible-structure";
 
@@ -9,7 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   routes.push({ url: BASE_URL, lastModified: new Date(), changeFrequency: "monthly", priority: 1 });
   routes.push({ url: `${BASE_URL}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 });
   routes.push({ url: `${BASE_URL}/api-docs`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.5 });
-  routes.push({ url: `${BASE_URL}/stories/in-the-beginning`, changeFrequency: "monthly", priority: 0.8 });
+  routes.push({ url: BASE_URL + CREATION_PATH, changeFrequency: "monthly", priority: 0.8 });
   for (const book of BIBLE_BOOKS) {
     // Book entry page (chapter 1, verse 1)
     routes.push({ url: `${BASE_URL}/${book.slug}/1/1`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.9 });

@@ -1,12 +1,12 @@
 .story {
-  --gold: #ffdf9e;
+  --gold: color-mix(in srgb, var(--reader-painted) 69%, var(--ink));
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  background: #101310;
-  color: #fffaf0;
+  background: var(--reader-page);
+  color: var(--ink);
   padding: max(1rem, env(safe-area-inset-top)) 4vw max(1.5rem, env(safe-area-inset-bottom));
 }
 
@@ -34,7 +34,7 @@
 }
 
 .story :is(a, button):focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--ink);
   outline-offset: 4px;
 }
 
@@ -50,8 +50,8 @@
 }
 
 .header .share, .turns button {
-  background: #0e100f66;
-  border: 1px solid #ffffff52;
+  background: var(--reader-dock);
+  border: 1px solid var(--reader-dock-top);
   backdrop-filter: blur(14px);
   font: 500 .875rem var(--font-geist-sans), sans-serif;
   padding-inline: 1rem;
@@ -63,7 +63,7 @@
   right: 0;
   width: max-content;
   max-width: 70vw;
-  background: #161810;
+  background: var(--reader-sheet);
   padding: .65rem 1rem;
   border-radius: .7rem;
 }
@@ -103,7 +103,7 @@
 }
 
 .details {
-  color: #fff8e7db;
+  color: var(--foreground);
   margin: 1rem 0;
   font-size: .9rem;
   word-spacing: .14em;
@@ -121,12 +121,12 @@
   background: var(--gold);
   padding: 1rem 1.65rem;
   font-weight: 600;
-  color: #272013;
+  color: var(--paper);
   text-shadow: none;
 }
 
-.primary:hover { background: #ffebc3; }
-.header .share:hover, .turns button:hover { background: #34362eaa; }
+.primary:hover { background: var(--ink); }
+.header .share:hover, .turns button:hover { background: var(--reader-glass); }
 .words a:hover, .actions a:hover { text-decoration: underline; }
 
 .story[data-reading="true"] {

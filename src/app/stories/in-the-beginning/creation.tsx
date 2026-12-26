@@ -1,11 +1,12 @@
 "use client";
+import { CREATION_PATH } from "@/lib/creation-story";
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, Share2, Sun } from "lucide-react";
 import { usePageSwipe } from "@/components/use-page-swipe";
 import { trackStory } from "@/lib/analytics";
-import styles from "./creation.module.css";
+import styles from "@/app/stories/in-the-beginning/creation.module.css";
 
 const storageKey = "visibible:in-the-beginning";
 function bookmark() {
@@ -26,7 +27,7 @@ function ShareStory() {
   }, [message]);
 
   async function share() {
-    const url = window.location.origin + "/stories/in-the-beginning";
+    const url = window.location.origin + CREATION_PATH;
     try {
       if (navigator.share) await navigator.share({ title: "In the Beginning · Visibible", url });
       else {
@@ -48,24 +49,35 @@ function ShareStory() {
   );
 }
 
-type Page = { chapter: number; verse: number; text: string; image: string };
+type StoryVerse = { reference: string; href: string; text: string; image: string };
 
-export function Creation({ verses, translation, fallback }: { verses: Page[]; translation: string; fallback: boolean }) {
+export function Creation({ verses, translation, fallback }: { verses: StoryVerse[]; translation: string; fallback: boolean }) {
+  const words = useRef<HTMLDivElement>(null);
+  const cover = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  // The cover and closing page bookend the one-based verse positions.
   const [position, setPosition] = useState(0);
   const saved = useSyncExternalStore(subscribe, bookmark, () => 0);
   const current = verses[position - 1];
   const done = position > verses.length;
-  const resume = !done && Number.isInteger(saved) && saved > 1 && saved <= verses.length;
+  const resume = !done && Number.isInteger(saved) && saved > 0 && saved <= verses.length;
   const last = position === verses.length;
   const image = current?.image ?? (done ? verses.at(-1)!.image : "/paintings/genesis-2-1.webp");
-  const reference = current && `Genesis ${current.chapter}:${current.verse}`;
-  function turn(to: number) {
+
+  useEffect(() => {
+    if (moved.current && document.activeElement === document.body) {
+      (words.current ?? cover.current)?.focus({ preventScroll: true });
+    }
+  }, [position]);
+
+  function turn(to: number, resuming = false) {
+    moved.current = true;
     setPosition(to);
     if (to === 0) return;
     const finish = to > verses.length;
     try { localStorage.setItem(storageKey, String(finish ? 0 : to)); } catch { /* Reading works without storage. */ }
     if (finish || !current) {
-      trackStory({ story: "in-the-beginning", action: finish ? "finish" : to === 1 ? "start" : "resume" });
+      trackStory({ story: "in-the-beginning", action: finish ? "finish" : resuming ? "resume" : "start" });
     }
   }
 
@@ -85,7 +97,7 @@ export function Creation({ verses, translation, fallback }: { verses: Page[]; tr
   });
 
   return (
-    <main {...swipe} className={styles.story} data-reading={!!current}>
+    <main {...swipe} className={`reader-dark ${styles.story}`} data-reading={!!current}>
       <Image key={image} src={image} alt="" fill priority unoptimized className={styles.art} />
       {current && !last && <link rel="prefetch" as="image" href={verses[position].image} />}
       <header className={styles.header}>
@@ -96,8 +108,8 @@ export function Creation({ verses, translation, fallback }: { verses: Page[]; tr
       {current ? (
         <section className={styles.reading}>
           <div aria-live="polite" aria-atomic="true" className="min-h-0">
-            <div key={reference} className={styles.words} tabIndex={0}>
-              <Link prefetch={false} className={styles.label} href={`/genesis/${current.chapter}/${current.verse}`}>{reference} · {translation} <BookOpen size={15} /></Link>
+            <div key={current.reference} ref={words} className={styles.words} tabIndex={0}>
+              <Link prefetch={false} className={styles.label} href={current.href}>{current.reference} · {translation} <BookOpen size={15} /></Link>
               <p>{current.text}</p>
             </div>
           </div>
@@ -110,14 +122,14 @@ export function Creation({ verses, translation, fallback }: { verses: Page[]; tr
           </nav>
         </section>
       ) : (
-        <section className={styles.cover}>
+        <section ref={cover} tabIndex={-1} aria-label={done ? "Story complete" : "In the Beginning"} className={styles.cover}>
           <div className={styles.label}><Sun size={22} strokeWidth={1.4} /> {done ? "Story complete" : "Illustrated Scripture"}</div>
           <h1>In the <br /><em>Beginning</em></h1>
           <p>{done ? "You’ve read the seven days of creation." : "From the first light over the waters to the stillness of the seventh day."}</p>
-          <div className={styles.details}>Genesis 1:1–2:3 · {resume ? `Verse ${saved} of 34` : "34 paintings · 5 min"}</div>
-          {fallback && <small>Selected translation unavailable. Reading the World English Bible.</small>}
+          <div className={styles.details}>Genesis 1:1–2:3 · {verses.length} paintings · 5 min{resume && ` · Verse ${saved}`}</div>
+          {fallback && <small>Selected translation unavailable. This story uses the World English Bible. The full reader keeps your selection.</small>}
           <div className={styles.actions}>
-            <button className={styles.primary} onClick={() => turn(resume ? saved : 1)}>
+            <button className={styles.primary} onClick={() => turn(resume ? saved : 1, resume)}>
               {done ? "Read again" : resume ? "Resume reading" : "Begin reading"} <ArrowRight size={18} /></button>
             {resume && <button onClick={() => turn(1)}>Start over</button>}
             {done && <Link prefetch={false} href="/genesis/2/4">Continue to Genesis 2:4</Link>}

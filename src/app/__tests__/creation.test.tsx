@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { track } from "@vercel/analytics";
-import CreationPage from "../stories/in-the-beginning/page";
+import CreationPage from "@/app/stories/in-the-beginning/page";
 
 const preferences = new Map<string, { value: string }>();
 vi.mock("next/headers", () => ({ cookies: async () => preferences }));
@@ -48,7 +48,7 @@ it("reads exactly Genesis 1:1–2:3 with a painting and a canonical link for eve
   expect(container.textContent).toContain("In the beginning, God created the heavens and the earth.");
   for (let n = 1; n <= 34; n++) {
     const [chapter, verse] = n <= 31 ? [1, n] : [2, n - 31];
-    expect(container.querySelector('a[href="/genesis/' + chapter + '/' + verse + '"]')?.textContent).toContain("Genesis " + chapter + ":" + verse);
+    expect(container.querySelector(`a[href="/genesis/${chapter}/${verse}"]`)?.textContent).toContain("Genesis " + chapter + ":" + verse);
     const src = container.querySelector("img")!.getAttribute("src");
     expect(src).toContain("genesis-" + chapter + "-" + verse + ".webp");
     expect(existsSync("public" + src)).toBe(true);
@@ -56,13 +56,18 @@ it("reads exactly Genesis 1:1–2:3 with a painting and a canonical link for eve
   }
   expect(container.textContent).toContain("Story complete");
   expect(vi.mocked(track).mock.calls.map(([, props]) => props?.action)).toEqual(["start", "finish"]);
-  expect(container.querySelector('a[href="/genesis/2/4"]')).toBeTruthy();
+  expect(container.querySelector(`a[href="/genesis/2/4"]`)).toBeTruthy();
   click("Read again");
   expect(container.textContent).toContain("Genesis 1:1");
 });
 
 it("resumes after reopening and can start over from the cover", async () => {
   click("Begin reading");
+  expect(document.activeElement?.textContent).toContain("Genesis 1:1");
+  act(() => root.unmount());
+  await renderStory();
+  click("Resume reading");
+  expect(track).toHaveBeenLastCalledWith("story_action", { story: "in-the-beginning", action: "resume" });
   click("Next verse");
   act(() => root.unmount());
   await renderStory();
@@ -107,6 +112,6 @@ it("uses the selected translation and falls back as a whole if the final verse i
   act(() => root.unmount());
   await renderStory();
   expect(container.textContent).toContain("Selected translation unavailable");
-  click("Begin reading");
+  click("Resume reading");
   expect(container.textContent).toContain("Genesis 1:1 · WEB");
 });
