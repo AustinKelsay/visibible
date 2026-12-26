@@ -200,6 +200,16 @@
   }
 }
 
+@media (max-width: 48rem) and (orientation: portrait) {
+  .art.left { object-position: 20% center; }
+  .art.right { object-position: 80% center; }
+  .story[data-reading="true"] .sky {
+    height: min(68%, 80vw) !important;
+    top: max(0px, 34% - 40vw) !important;
+    mask-image: linear-gradient(transparent, black 19%, black 72%, transparent);
+  }
+}
+
 @media (max-height: 42rem) and (orientation: portrait) {
   .words p { font-size: 1.25rem; }
   .story::before { background: linear-gradient(#080c0f55, #080c0fbb 45%, #080c0ff7); }
