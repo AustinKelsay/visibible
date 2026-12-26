@@ -13,7 +13,7 @@
 
 ## Default translation: imported text as stand-in
 
-Server code reads chapters through [Scripture](../../src/lib/scripture.ts), not the client above. For every translation but the default it calls the client unchanged. For WEB it uses the service's chapter only when it arrives within 2 seconds and holds exactly the verses the static structure counts, in order. Otherwise it serves the same chapter from the [imported World English Bible](WORK-INPUT.md) (`works/bible-web/work.json`, traced into the reader, chat and video routes in [next.config.ts](../../next.config.ts)). That covers four cases:
+Server code reads chapters through [Scripture](../../src/lib/scripture.ts), not the client above. For every translation but the default it calls the client unchanged. For WEB it uses the service's chapter only when it arrives within 2 seconds and holds exactly the verses the static structure counts, in order. Otherwise it serves the same chapter from the [imported World English Bible](WORK-INPUT.md) (`works/bible-web/work.json`, traced into the reader, illustrated story, chat and video routes in [next.config.ts](../../next.config.ts)). That covers four cases:
 
 - **Slow.** The reader stops waiting after 2 seconds. The lookup is not cancelled, so a late answer can still fill the fetch cache.
 - **Failed.** Network errors, non-404 statuses and rejected payloads. The service returns a blank verse in Luke 17, Acts 8, Acts 15, Acts 24 and Romans 16, which the client rejects for the whole chapter; before this stand-in those five chapters showed "temporarily unavailable" in the default translation.

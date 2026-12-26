@@ -11,9 +11,10 @@ it("lets a new visitor land on the page without opening the credits dialog", asy
   vi.useFakeTimers();
   window.history.replaceState(null, "", "/genesis/1/1");
   vi.stubGlobal("localStorage", { getItem: vi.fn(() => null), setItem: vi.fn() });
+  let finish!: (response: Response) => void;
   vi.stubGlobal("fetch", vi.fn()
     .mockResolvedValueOnce(Response.json({ sid: null, status: "missing" }))
-    .mockResolvedValueOnce(Response.json({ sid: "fresh", tier: "paid", credits: 0 })));
+    .mockReturnValueOnce(new Promise<Response>(resolve => { finish = resolve; })));
   function Probe() {
     const guest = useGuestSession();
     return createElement("span", null, `${guest.sid}:${guest.isBuyModalOpen}`);
@@ -22,6 +23,10 @@ it("lets a new visitor land on the page without opening the credits dialog", asy
   const root = createRoot(container);
   try {
     await act(async () => root.render(createElement(GuestSessionProvider, null, createElement(Probe))));
+    // A trip through the story remounts the reader while the first session cookie is pending.
+    await act(async () => root.render(<GuestSessionProvider key="return"><Probe /></GuestSessionProvider>));
+    await act(async () => finish(Response.json({ sid: "fresh", tier: "paid", credits: 0 })));
+    expect(fetch).toHaveBeenCalledTimes(2);
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(container.textContent).toBe("fresh:false");
     expect(localStorage.setItem).not.toHaveBeenCalled();

@@ -233,6 +233,18 @@ export default memo(function BulkRunner({ activeBulk, publish }: {
           : bulkForState.status === "paused" && (prev.status === "blocked" || prev.status === "paused") ? prev.errorMessage : null,
     }));
   }, [bulkForState, recovery]);
+  // Dismiss and unmount both retire the workers before a new reader in this tab can take the lease.
+  const discardRun = useCallback(() => {
+    runGenerationRef.current++;
+    recovery.dismiss();
+    resumedDuringRunRef.current = null;
+    isPausedRef.current = false;
+    isCancelledRef.current = false;
+    isRunningRef.current = false;
+    pausedResolverRef.current?.();
+    settingsRef.current = null;
+    releaseRunLock();
+  }, [recovery, releaseRunLock]);
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       const bulkId = runLockBulkIdRef.current;
@@ -242,12 +254,11 @@ export default memo(function BulkRunner({ activeBulk, publish }: {
     window.addEventListener("storage", handleStorage);
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => {
-      recovery.clearRetry();
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      releaseRunLock();
+      discardRun();
     };
-  }, [checkLease, recovery, releaseRunLock]);
+  }, [checkLease, discardRun, releaseRunLock]);
   // A Convex write failed (a claim, an outcome, progress, reconciliation): the job starts again shortly, a few times
   // in a row, then shows why it stopped. The server job is paused too if that write gets through (#552).
   const scheduleSaveRetry = useCallback((bulkId: Id<"bulkGenerations">, dismissals: number) => {
@@ -696,17 +707,9 @@ export default memo(function BulkRunner({ activeBulk, publish }: {
     if (!updated) setRunLoopTrigger(value => value + 1);
   }, [state, sid, recovery, pauseBulk, resumeBulk, cancelBulk, bulkForState, releaseRunLock]);
   const dismissBulkGeneration = useCallback(() => {
-    runGenerationRef.current++;
-    recovery.dismiss();
-    resumedDuringRunRef.current = null;
-    isPausedRef.current = false;
-    isCancelledRef.current = false;
-    isRunningRef.current = false;
-    pausedResolverRef.current?.();
-    settingsRef.current = null;
-    releaseRunLock();
+    discardRun();
     setState(DEFAULT_STATE);
-  }, [recovery, releaseRunLock]);
+  }, [discardRun]);
   useLayoutEffect(() => {
     publish({
       state, startBulkGeneration, dismissBulkGeneration,

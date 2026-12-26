@@ -240,6 +240,23 @@ it("keeps the first pause's reason and message when a verse still painting is re
   await act(async () => root.unmount());
 });
 
+it("keeps the returning reader's lock when a painting from before a story visit settles", async () => {
+  const old = deferred<Response>();
+  const current = deferred<Response>();
+  spyFetch(() => sent.length === 1 ? old.promise : current.promise);
+  const first = await started(1);
+  await act(async () => first.unmount());
+  const second = await started(1);
+  try {
+    expect(sent).toHaveLength(2);
+    await act(async () => old.resolve(success()));
+    expect(lock()).toBeTruthy();
+  } finally {
+    await act(async () => current.resolve(success()));
+    await act(async () => second.unmount());
+  }
+});
+
 it("holds the run lock after a failed claim until every verse in flight has settled", async () => {
   const delayed = deferred<Response>();
   const claim = deferred<void>();

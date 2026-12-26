@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
-import { AppShell, fonts } from "@/components/app-shell";
+import { Providers } from "@/app/providers";
+import { fonts } from "@/components/app-shell";
 
 export const metadata: Metadata = {
   title: "Visibible",
@@ -15,7 +16,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // The reader marks <html> with its appearance before React loads (src/components/spread/reader-appearance.tsx).
     <html lang="en" suppressHydrationWarning>
       <body className={fonts}>
-        <AppShell>{children}</AppShell>
+        <Providers>{children}</Providers>
         {enableVercelAnalytics ? <Analytics /> : null}
       </body>
     </html>);

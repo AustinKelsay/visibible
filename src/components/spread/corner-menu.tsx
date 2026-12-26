@@ -1,4 +1,5 @@
 "use client";
+import { CreationLink } from "@/components/spread/creation-link";
 import { useId, useRef } from "react";
 import { LazyBoundary, resettableLazy } from "@/components/lazy-boundary";
 import Link from "next/link";
@@ -76,6 +77,7 @@ export function CornerMenu({ verseId, bookName, chapter, verseNumber, verseText,
           </button>
           <Divider />
         </>}
+        <CreationLink className={ROW}>Story · In the Beginning</CreationLink>
         <Link href="/about" className={ROW}>About</Link>
         <TrackedApiDocsLink href="/api-docs" source="corner_menu" className={ROW}>API documentation</TrackedApiDocsLink>
         <div className="flex items-center gap-1 pt-1">

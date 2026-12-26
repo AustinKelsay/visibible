@@ -34,6 +34,7 @@ const nextConfig: NextConfig = {
     // The Bible reader, chat and video routes fall back to the imported World English Bible (src/lib/scripture.ts).
     "/[book]/[chapter]/[verse]": ["./works/bible-web/work.json"],
     "/api/reader": ["./works/bible-web/work.json"],
+    "/stories/in-the-beginning": ["./works/bible-web/work.json"],
     "/api/chat": ["./works/bible-web/work.json"],
     "/api/generate-video": ["./works/bible-web/work.json"],
   },
