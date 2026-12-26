@@ -6,6 +6,23 @@ Payloads use `tier` and `hasCredits` for segmentation, without session IDs or me
 
 The illustrated reading reports `story_action` with the story slug and one action. Starting from the first verse (including a reread) reports `start`, returning to a saved place reports `resume`, advancing past the last verse reports `finish`, and a resolved native share or clipboard copy reports `share`. These events omit account segmentation and position. A finish counts a completed navigation, and sharing cannot verify the recipient opened the link.
 
+## Measuring a story after release
+
+First verify the production story URL serves the reading. Vercel releases are [manual](../workflow/VERCEL_WORKFLOWS.md). An empty response before release provides no completion baseline.
+
+From the linked checkout, use the signed-in Vercel CLI to count production events for a UTC window. Replace the two dates with the reporting window and compare equal periods, using the returned query boundaries because Vercel rounds them to hours.
+
+```sh
+query=$(node -e '
+const {projectId, orgId: teamId} = require("./.vercel/project.json");
+const filter = "environment eq \x27production\x27 and eventName eq \x27story_action\x27 and eventData/story eq \x27in-the-beginning\x27";
+console.log(new URLSearchParams({projectId, teamId, by: "eventData/action", filter, since: process.argv[1], until: process.argv[2]}).toString())
+' 2026-12-26T00:00:00Z 2026-12-27T00:00:00Z)
+vercel api "/v1/query/web-analytics/events/aggregate?$query" --method GET --non-interactive
+```
+
+Report the four action counts separately. Finishes divided by starts is an event ratio only when starts are positive. A finish can follow a start in an earlier window, and a reader can resume several times. These events cannot identify unique readers or match individual starts to finishes. Keep [simulated turns](../../evals/creation.md) separate from production counts.
+
 ## Interpretation
 
 - Purchase events measure modal opening/closing, invoice creation/copy/cancellation/expiry, and confirmed payment. A modal opens from a purchase CTA (it no longer opens by itself for new visitors), so event-count ratios are not a strict sequential user funnel.
