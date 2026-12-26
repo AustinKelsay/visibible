@@ -205,7 +205,7 @@
 @media (max-width: 48rem) and (orientation: portrait) {
   .art.left { object-position: 20% center; }
   .art.right { object-position: 80% center; }
-  .story[data-reading="true"] .sky {
+  .story[data-reading="true"] .art.sky {
     height: min(68%, 80vw) !important;
     top: max(0px, 34% - 40vw) !important;
     mask-image: linear-gradient(transparent, black 19%, black 72%, transparent);

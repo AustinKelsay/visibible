@@ -112,7 +112,8 @@ export function Creation({ verses, translation, fallback }: { verses: StoryVerse
     <main {...swipe} className={`reader-dark ${styles.story}`} data-reading={!!current}>
       {/* Keep the last decoded painting mounted underneath, even through several quick turns. */}
       <Image key={image} src={image} alt="" fill preload unoptimized className={`${styles.art} ${framing(painting)}`}
-        onLoad={() => setLoaded(painting)} onErrorCapture={() => setLoaded(null)} />
+        onLoad={event => setLoaded(event.currentTarget.naturalWidth ? painting : null)}
+        onErrorCapture={() => setLoaded(null)} />
       {loaded !== null && imageAt(loaded) !== image && (
         <Image key={imageAt(loaded)} src={imageAt(loaded)} alt="" fill unoptimized
           className={`${styles.art} ${styles.previous} ${framing(loaded)}`} />
