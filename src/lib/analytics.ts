@@ -110,3 +110,5 @@ export const trackWholePictureOpened = event<WholePictureOpenedProps>("whole_pic
 export const trackMapLinkShown = event<MapLinkProps>("map_link_shown");
 export const trackMapOpened = event<MapLinkProps>("map_opened");
 export const trackMapExplored = event<MapExploredProps>("map_explored");
+
+export const trackStory = event<{ story: "in-the-beginning"; action: "start" | "resume" | "finish" | "share" }>("story_action");

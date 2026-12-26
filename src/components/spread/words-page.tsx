@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import type { VerseData } from "@/lib/bible-api";
 import { ContentsButton, LookButton, LookTranslationButton } from "./reader-controls";
 import { AskDockButton, AskFoot, AskPage } from "@/components/spread/ask";
@@ -70,6 +71,12 @@ export function WordsPage({
             <p className={`mt-4 max-w-[30ch] font-serif text-pretty text-ink/95 phone-short:mt-3 md:mt-8 short:mt-4 ${VERSE_SIZE[textSize]}`}>
               {verseText}
             </p>
+            {bookName === "Genesis" && chapter === 1 && verseNumber === 1 && (
+              <Link href="/stories/in-the-beginning" prefetch={false}
+                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-ink/20 px-4 text-sm text-ink/90 hover:bg-ink/10 focus-visible:outline-2">
+                Read the illustrated story <span aria-hidden="true">→</span>
+              </Link>
+            )}
             {sourceNote && (
               <details className="mt-4 text-sm leading-relaxed text-ink/70">
                 <summary className="cursor-pointer">Manuscript note</summary>

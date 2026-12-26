@@ -2,6 +2,12 @@
 
 Verse URLs are `/{book}/{chapter}/{verse}`. [navigation.ts](../../src/lib/navigation.ts) validates locations and computes adjacent verses across chapter/book boundaries, stopping at the ends of the Bible. The root and `/verse/[number]` routes provide redirects.
 
+## Illustrated story
+
+Genesis 1:1, the Bible Contents shortcuts and the corner menu open [In the Beginning](../../src/app/stories/in-the-beginning/page.tsx) at `/stories/in-the-beginning`. Its 34 turns cover Genesis 1:1–2:3 in order. The story uses the reader's translation cookie. If either chapter lacks a required verse or fails, the cover announces the switch to the imported World English Bible for the whole story. The first 32 paintings come from the bundled archive. The two seventh-day illustrations are story assets, independent of the shared gallery. The story never requests painting or credits.
+
+Use the arrows, swipe or press left and right. Each verse reference opens the standard reader, including Ask. Escape or the story title returns to the cover. The browser keeps the current position in `visibible:in-the-beginning` when storage is available. Finishing clears the bookmark and offers another reading or Genesis 2:4. Share always sends the cover URL, using native sharing or copying the link.
+
 ## The spread
 
 A verse page is the **spread** ([spread.tsx](../../src/components/spread/spread.tsx)), the reader's one screen for one verse, built for the redesign in [#434](https://github.com/AustinKelsay/visibible/issues/434). It is dark whatever the system setting is, unless the reader chooses light or following the system in Advanced (light: a light glass words page over the same picture, with the dock, layers and credits dialog in matching light surfaces; the whole-picture view and the unpainted picture area stay dark) ([Theme](THEME.md)).

@@ -76,6 +76,7 @@ export function CornerMenu({ verseId, bookName, chapter, verseNumber, verseText,
           </button>
           <Divider />
         </>}
+        <Link prefetch={false} href="/stories/in-the-beginning" className={ROW}>Story · In the Beginning</Link>
         <Link href="/about" className={ROW}>About</Link>
         <TrackedApiDocsLink href="/api-docs" source="corner_menu" className={ROW}>API documentation</TrackedApiDocsLink>
         <div className="flex items-center gap-1 pt-1">

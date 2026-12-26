@@ -4,6 +4,8 @@
 
 Payloads use `tier` and `hasCredits` for segmentation, without session IDs or message text. `preference_changed` includes `artStyle`; image generation events (`image_generation_started`, `image_generated`, `generation_error`) carry `artStyle` when known. `feedback_submitted` adds `kind` (`general` or `image`) and, for image reports, the reported image's `artStyle` as the library resolves it. This describes the custom client events, not all stored application data: feedback, billing and operational records have their own fields.
 
+The illustrated reading reports `story_action` with the story slug and one action. Starting from the first verse (including a reread) reports `start`, returning to a saved place reports `resume`, advancing past the last verse reports `finish`, and a resolved native share or clipboard copy reports `share`. These events omit account segmentation and position. A finish counts a completed navigation, and sharing cannot verify the recipient opened the link.
+
 ## Interpretation
 
 - Purchase events measure modal opening/closing, invoice creation/copy/cancellation/expiry, and confirmed payment. A modal opens from a purchase CTA (it no longer opens by itself for new visitors), so event-count ratios are not a strict sequential user funnel.
