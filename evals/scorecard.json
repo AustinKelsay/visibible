@@ -1,19 +1,40 @@
 {
   "schema": 1,
   "project": "visibible",
-  "commit": "4ca21f50d144eccaea82d9d62f2ecde7aba6796c",
-  "evaluatedAt": "2026-12-26T17:55:35.856Z",
+  "commit": "a863d4f0973bddd4fbf643b2ef9fc009ed47344f",
+  "evaluatedAt": "2026-12-26T18:10:23.590Z",
   "status": "pass",
   "summary": "All 34 delayed turns on each viewport kept a painting and both navigation controls visible. Every settled verse matched the imported WEB passage.",
   "environment": "Ardia 158.0.8127.107 on macOS, Node v26.15.1, loopback production build",
-  "gates": { "passed": 68, "failed": 0 },
+  "gates": {
+    "passed": 68,
+    "failed": 0
+  },
   "metrics": [
-    ["suite_sha256", "37fbdf98195eb870f03bbd4c7976674a3074b92da3f9bd0c385f4a962cb26786"],
-    ["desktop_clean_turns", 34],
-    ["phone_clean_turns", 34],
-    ["sampled_frames", 2596],
-    ["frames_without_loaded_art", 0],
-    ["frames_with_hidden_navigation", 0]
+    [
+      "suite_sha256",
+      "37fbdf98195eb870f03bbd4c7976674a3074b92da3f9bd0c385f4a962cb26786"
+    ],
+    [
+      "desktop_clean_turns",
+      34
+    ],
+    [
+      "phone_clean_turns",
+      34
+    ],
+    [
+      "sampled_frames",
+      2582
+    ],
+    [
+      "frames_without_loaded_art",
+      0
+    ],
+    [
+      "frames_with_hidden_navigation",
+      0
+    ]
   ],
   "reportPath": "evals/creation.md"
 }

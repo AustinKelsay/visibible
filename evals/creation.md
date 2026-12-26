@@ -19,6 +19,7 @@ A run fails on any gap, inaccessible navigation, missing sample, wrong image pat
 | b775a1f8, original reader | 0/34 | 0/34 | 1,101 / 1,164 | 0 |
 | b17e2924, reused image element, reverted | 0/34 | 0/34 | 1,213 / 1,131 | 0 |
 | 4ca21f50, retained decoded painting | 34/34 | 34/34 | 0 / 0 | 0 |
+| a863d4f0, final merged reader (short-screen sky + broken-cover guard) | 34/34 | 34/34 | 0 / 0 | 0 |
 
 The first attempt retained pixels in a waiting screenshot, but the image element lost its loaded source. Keeping the decoded element mounted until replacement passed the same test. Frame counts depend on the display and timing, so compare clean turns. The portrait review covered all 34 scenes. Widening the sky keeps both lights visible in Genesis 1:16. Moving the crop toward the figures keeps both people visible in Genesis 1:27–29.
 
