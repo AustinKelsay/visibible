@@ -16,6 +16,13 @@ async function requestSession(create = false): Promise<{
   return response.json();
 }
 
+// Reader mounts in this document share the pending cookie exchange, never a settled identity.
+let bootstrap: ReturnType<typeof requestSession> | null = null;
+async function readOrCreateSession() {
+  const session = await requestSession();
+  return session.sid || session.status === "invalid" ? session : requestSession(true);
+}
+
 export function GuestSessionProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [sid, setSid] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(enabled);
@@ -26,7 +33,8 @@ export function GuestSessionProvider({ children, enabled = true }: { children: R
   const loadSession = useCallback(async () => {
     try {
       setError(null);
-      const { sid, status, invalidReason } = await requestSession();
+      bootstrap ??= readOrCreateSession().finally(() => { bootstrap = null; });
+      const { sid, status, invalidReason } = await bootstrap;
       if (!sid && status === "invalid") {
         setSid(null);
         setError(invalidReason === "expired"
@@ -34,7 +42,7 @@ export function GuestSessionProvider({ children, enabled = true }: { children: R
           : "Your previous session could not be restored. Reload to start a new session, then use balance recovery for earlier credits.");
         return;
       }
-      setSid(sid || (await requestSession(true)).sid);
+      setSid(sid);
     } catch (err) {
       console.error("Session error:", err);
       setError(err instanceof Error ? err.message : "Session error");
