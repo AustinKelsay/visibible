@@ -51,22 +51,12 @@ function ShareStory() {
 
 type StoryVerse = { reference: string; href: string; text: string; image: string };
 
-// In portrait the sky needs both lights in frame. Later scenes put the birds,
-// herds and people on opposite sides of the landscape.
-function framing(verse: number) {
-  if (verse >= 14 && verse <= 19) return styles.sky;
-  if ([20, 22, 27, 28, 29].includes(verse)) return styles.right;
-  if ([21, 24, 25, 26, 30].includes(verse)) return styles.left;
-  return "";
-}
-
 export function Creation({ verses, translation, fallback }: { verses: StoryVerse[]; translation: string; fallback: boolean }) {
   const words = useRef<HTMLDivElement>(null);
   const cover = useRef<HTMLElement>(null);
   const moved = useRef(false);
   // The cover and closing page bookend the one-based verse positions.
   const [position, setPosition] = useState(0);
-  const [painting, setPainting] = useState(0);
   const saved = useSyncExternalStore(subscribe, bookmark, () => 0);
   const current = verses[position - 1];
   const done = position > verses.length;
@@ -108,9 +98,7 @@ export function Creation({ verses, translation, fallback }: { verses: StoryVerse
 
   return (
     <main {...swipe} className={`reader-dark ${styles.story}`} data-reading={!!current}>
-      {/* Keep one image element so the browser can display the last painting until the next one decodes. */}
-      <Image src={image} alt="" fill preload unoptimized className={`${styles.art} ${framing(painting)}`}
-        onLoad={() => setPainting(position)} />
+      <Image key={image} src={image} alt="" fill priority unoptimized className={styles.art} />
       {current && !last && <link rel="prefetch" as="image" href={verses[position].image} />}
       <header className={styles.header}>
         {current ? <button onClick={() => turn(0)}><ArrowLeft size={18} /> In the Beginning</button>
