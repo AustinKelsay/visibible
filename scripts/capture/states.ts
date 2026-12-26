@@ -14,8 +14,8 @@ import type { CaptureState } from "./plan";
  */
 export const READER_STATES: CaptureState[] = [
   { name: "reading", path: "/genesis/1/31", steps: ["waitfor:img:Picture of Genesis 1:31", "hover:css:article p:nth-of-type(2)"] },
-  { name: "creation-cover", path: "/stories/in-the-beginning", steps: ["waitfor:button:Begin reading"] },
-  { name: "creation-reading", path: "/stories/in-the-beginning", steps: ["click:button:Begin reading", "waitfor:button:Next verse"] },
+  { name: "creation-cover", path: "/stories/in-the-beginning", steps: ["waitfor:button:reading"] },
+  { name: "creation-reading", path: "/stories/in-the-beginning", steps: ["click:button:reading", "waitfor:button:Next verse"] },
   { name: "marks", path: "/john/1/14", steps: ["waitfor:img:Picture of John 1:14", "hover:css:article p:nth-of-type(2)"] },
   { name: "idle-faded", path: "/john/1/5", steps: ["waitfor:img:Picture of John 1:5", "wait:4200"] },
   { name: "long-verse", path: "/esther/8/9", steps: ["hover:css:article p:nth-of-type(2)", "scroll:2000"] },
