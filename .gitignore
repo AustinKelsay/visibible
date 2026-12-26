@@ -71,3 +71,6 @@ function_spec.json
 
 # Private standalone Convex data
 /.convex/
+
+# Local browser measurements and screenshots
+/evals/results/

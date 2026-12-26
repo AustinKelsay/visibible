@@ -49,6 +49,7 @@
     "test:budget": "node scripts/capture/reader-budget.mjs",
     "test:source": "node scripts/capture/source-size.mjs",
     "test:size": "node scripts/capture/reader-size.mjs",
+    "benchmark:creation": "tsx evals/creation.mts",
     "benchmark:reader": "tsx scripts/capture/benchmark.mts",
     "local:backend": "CONVEX_AGENT_MODE=anonymous convex dev --local-cloud-port 3390 --local-site-port 3391 --codegen disable --tail-logs disable",
     "local:init": "node scripts/local/initialize.mjs",
