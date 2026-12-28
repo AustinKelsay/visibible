@@ -19,7 +19,7 @@
     "build": "npm run works:import && next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex --incremental --tsBuildInfoFile .cache/convex.tsbuildinfo",
     "test": "vitest",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
